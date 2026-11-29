@@ -146,7 +146,8 @@ describe('baseline accounts RLS (real PostgreSQL)', () => {
         const active = ['admin', 'customer', 'driver'].includes(name);
         expect(result.rows[0]).toEqual({
           role: active ? name : null, profile_read: active,
-          relay_control: name === 'admin', depart: name === 'driver', unknown: false,
+          // Option B (2.6) intentionally adds relay.control to active drivers.
+          relay_control: ['admin', 'driver'].includes(name), depart: name === 'driver', unknown: false,
         });
       });
     }

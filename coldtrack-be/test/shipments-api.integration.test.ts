@@ -105,8 +105,8 @@ describe('shipments API 2.3 (real PostgreSQL and Supabase Auth)', () => {
     return { vehicle_id: vehicle, driver_id: driver, device_id: device };
   }
 
-  it('a: the same 10 migrations supply all shipment/trip constraints', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(10);
+  it('a: all 11 migrations preserve shipment/trip constraints', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(11);
     const indexes = await db.query("select indexname from pg_indexes where indexname like 'trips_one_live_%'");
     expect(indexes.rows.map(r => r.indexname).sort()).toEqual(['trips_one_live_device', 'trips_one_live_driver', 'trips_one_live_shipment', 'trips_one_live_vehicle']);
   });

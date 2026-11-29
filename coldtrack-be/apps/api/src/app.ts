@@ -12,6 +12,7 @@ import { DevicesModule } from './devices/devices.module.js';
 import { ApiModule, configureApi } from '../../../libs/api/api.module.js';
 import { AccountsModule } from './accounts/accounts.module.js';
 import { TemperatureConfigsModule } from './temperature-configs/temperature-configs.module.js';
+import { RelayCommandsModule } from './relay-commands/relay-commands.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { TemperatureConfigsModule } from './temperature-configs/temperature-conf
     ShipmentsModule,
     TripsModule,
     TemperatureConfigsModule,
+    RelayCommandsModule,
     DevicesModule,
   ],
 })

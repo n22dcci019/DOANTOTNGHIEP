@@ -1,5 +1,105 @@
 # ColdTrack Backend
 
+## Bước 2.7 — Publisher và hạn lệnh
+
+Chạy process riêng bằng `docker compose up -d --build publisher`. Container dùng
+`secrets/services/svc-publisher.env` (SERVICE_USER/SERVICE_PASSWORD) và CA TLS;
+API tiếp tục chỉ ghi command/outbox. Không thay ACL hoặc migration.
+
+Worker poll mỗi giây, khóa tối đa 20 outbox `pending`, `available_at <= now()`
+bằng `FOR UPDATE SKIP LOCKED`, chỉ topic `device_command.enqueued`. Topic khác
+giữ nguyên. Outbox lock giữ qua lúc gửi; attempt được reserve/commit bằng một
+transaction riêng **trước** MQTT. Tối đa 3 attempt tại mốc 0/10/20 giây kể từ
+attempt đầu. Reservation bị bỏ dở do crash vẫn tiêu thụ lượt, không được gửi lại
+cùng attempt_no. Log chỉ metadata command_id/device_id/attempt_no và kết quả.
+
+MQTT QoS 1, `devices/{device_code}/commands`, retain=false, gửi đúng JSON đã
+cấp. Mỗi attempt có kết nối TLS riêng và timeout tối đa 2 giây (không vượt hạn
+lệnh), reconnect tự động tắt. Khi lỗi, đóng kết nối/queue; lượt sau kết nối lại.
+Không có packet chờ tự gửi sau expiry khi broker phục hồi. Gửi thành công đưa
+queued → sent và outbox → published; không retry sau PUBACK thành công. Ba lượt
+lỗi đưa command → failed/publish_failed và cấu hình nhiệt tương ứng → failed.
+
+**Quyết định 2.7 thay giới hạn cũ của 2.6:** worker quét cả command queued/sent
+đã quá expires_at, kể cả outbox đã published. Command → timed_out/expired;
+set_target_range đưa cấu hình tương ứng → failed/expired. Outbox được published.
+Không tạo lại command/config, không kéo dài hạn, không hoàn ngân sách OFF.
+Admin muốn cấu hình lại phải tạo phiên bản mới. Khi worker tắt, DB giữ trạng thái
+cho đến lần quét sau khi worker chạy lại. Command terminal được skip, không hồi sinh.
+
+Chưa có ACK ingest (3.1). Quy tắc dành cho 3.1: ACK khi command còn sent có thể
+chuyển acked_applied/acked_rejected; ACK sau timed_out chỉ thêm lịch sử trong
+device_command_acks, **không đổi trạng thái command/config**. Chưa firmware F2.
+MQTT QoS 1 và crash sau publish trước commit DB có thể tạo packet trùng;
+command_id cần được firmware dedup. Khóa SQL ngăn hai worker cùng xử lý một
+outbox đồng thời, không cung cấp giao dịch nguyên tử PostgreSQL + broker.
+
+`npm run test:publisher` reset **DB local**, seed/provision/sync, restart broker,
+chạy PostgreSQL/Auth/Mosquitto TLS thật. Ca retry tạm dừng broker thật rồi mở lại;
+không mock DB/MQTT. Test dùng SIM-01..03, không gửi tới CT-001. `npm test` dừng
+container publisher để tránh tiêu thụ fixture các suite API, và chạy suite
+publisher riêng trước reset/seed cuối. Sau test chạy lại db:seed,
+device:provision, svc:provision, mqtt:sync, restart mosquitto rồi khởi động publisher.
+
+## Bước 2.6 — Relay tay, phương án B
+
+**Thay đổi quyền có chủ đích:** phương án B của bước 2.6 thay quy định admin-only
+trong BE-0/plan cũ. Migration `20261127164727_driver_relay_control.sql` chỉ INSERT
+một dòng role_permissions: driver + relay.control. Không thêm permission, table
+grant hay quyền khác; giữ nguyên 10 migration cũ. Driver vẫn không tạo được cấu
+hình nhiệt hoặc ghi trực tiếp bảng nghiệp vụ. Test kiểm tra toàn bộ danh sách
+quyền driver bằng chính xác tập baseline cộng relay.control.
+
+| Endpoint | Quyền / dữ liệu |
+|---|---|
+| POST /api/v1/trips/:id/commands | admin hoặc driver được giao, relay.control; body state, duration_seconds, version |
+| GET /api/v1/trips/:id/commands | admin hoặc driver được giao; lịch sử relay và ngân sách chung |
+| GET /api/v1/device-commands/:command_id | Giữ phạm vi/ACK reader của 2.5 |
+
+POST trả 202 với command_id, status=queued và manual_off_remaining_seconds.
+Khách POST nhận 403 FORBIDDEN; driver khác POST nhận 404 NOT_FOUND. GET ngoài
+phạm vi hoặc customer nhận 404. Mọi request vẫn qua JWT/account_access active;
+mutation cần Idempotency-Key UUID và version trip hiện tại. **Không tăng trips.version**
+khi cấp lệnh, kể cả khi cập nhật manual_off_issued_seconds.
+
+State chỉ on/off, duration_seconds nguyên 1..1800, mặc định 600; field khác bị từ
+chối (type do server cố định set_relay_manual). Chuyến phải in_transit; mẫu cảm
+biến last_fresh_sample_at phải trong 60 giây. Sai trạng thái/thiếu hoặc cũ telemetry
+trả 422 UNPROCESSABLE; payload sai trả 400 VALIDATION_FAILED; version cũ trả
+409 VERSION_CONFLICT/current_version.
+
+Admin và driver dùng chung **1200 giây OFF/chuyến**. Đây là tổng thời lượng lệnh
+đã cấp, không phải thời gian relay/máy nén tắt thực tế. OFF cộng ngay trong transaction;
+ON không cộng. Không hoàn khi ACK rejected, hết hạn, publish_failed hoặc superseded.
+OFF vượt tổng (kể cả OFF1800 với tổng ban đầu 0) trả 409 CONFLICT với
+details.remaining_seconds. Kiểm tra ngân sách trước slot lệnh để luôn báo số dư
+khi cả hai điều kiện đều không đạt. Mọi command queued/sent cùng device, kể cả
+set_target_range, đều chiếm slot; slot bận trả 409 CONFLICT. Không tự supersede
+lệnh cũ khi gửi relay. Command có expires_at đã qua nhưng vẫn queued/sent vẫn
+chặn; publisher/expiry xử lý ở 2.7.
+
+API khóa shipment → trip → device theo cùng thứ tự với 2.4/2.5. Cấp command,
+wire payload schema_version=1, issued_at UTC/expires_at+30 giây, outbox pending
+topic device_command.enqueued, audit và cộng OFF cùng transaction. Unique index
+DB và CHECK manual_off_issued_seconds 0..1200 là lớp cuối. Hai actor đồng thời
+không thể vượt tổng. Test gây lỗi constraint ở audit cuối chứng minh rollback
+command/outbox/ngân sách/audit và cho retry cùng key.
+
+GET trả commands (chỉ set_relay_manual), manual_off_issued_seconds và
+manual_off_remaining_seconds, gồm cả command đã kết thúc; không tính ngân sách
+từ trạng thái command. GET device-command/ACK giữ nguyên endpoint 2.5.
+
+Giới hạn: API chỉ ghi DB/outbox, không MQTT hoặc đọc outbox; chưa ACK ingest,
+retry/publisher, expiry job hoặc logic thiết bị F2. Test telemetry/status command
+được chèn/đổi bằng SQL; không coi đó là bằng chứng relay vật lý. MQTT observer chỉ
+subscribe SIM-01, không publish probe. Giới hạn crash giữa commit nghiệp vụ và lưu
+response idempotency của 2.1 vẫn còn.
+
+Chuỗi npm test: core → profiles → shipments → trips → temperature-configs → relay
+→ reset/seed → MQTT. Test baseline chỉ cập nhật số migration thành 11 và kỳ vọng
+relay.control cho driver theo thay đổi đã duyệt; các assertion nghiệp vụ khác giữ
+nguyên. Sau test khôi phục seed/device/service/MQTT theo runbook.
+
 ## Bước 2.5 — Cấu hình nhiệt và lệnh queued
 
 Không thêm migration hoặc quyền. POST `/api/v1/trips/:id/temperature-configs`

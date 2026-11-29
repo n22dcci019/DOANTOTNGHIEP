@@ -21,7 +21,7 @@ const messages: Record<ErrorCode, string> = {
 };
 
 export class ApiError extends HttpException {
-  constructor(readonly code: ErrorCode, readonly details: { current_version: number } | null = null) {
+  constructor(readonly code: ErrorCode, readonly details: { current_version: number } | { remaining_seconds: number } | null = null) {
     super(messages[code], errorStatus[code]);
   }
 }
