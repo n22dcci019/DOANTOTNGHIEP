@@ -252,7 +252,7 @@ describe('telemetry migration (real PostgreSQL)', () => {
   it('m: limits relational columns to the specified device, trip and measurement fields', async () => {
     const expected: Record<string, string> = {
       telemetry_readings: 'id message_id device_id trip_id session_id boot_id sequence_no monotonic_ms measured_at_device time_source time_quality received_at is_backfill temperature_c humidity_pct out_of_range door_open gps_fix lat lng sensor_status config_version_no relay_state control_mode manual_expires_at',
-      device_latest_state: 'device_id active_boot_id last_sequence_no last_received_at last_fresh_sample_at temperature_c humidity_pct door_open gps_fix lat lng relay_state control_mode manual_expires_at config_version_no updated_at',
+      device_latest_state: 'device_id active_boot_id last_sequence_no last_received_at last_fresh_sample_at temperature_c humidity_pct door_open gps_fix lat lng relay_state control_mode manual_expires_at config_version_no updated_at connection_state connection_id connection_boot_id',
       device_events: 'id event_id device_id trip_id type measured_at received_at payload',
       telemetry_rollups_minute: 'id device_id trip_id config_version_id minute_utc window_seconds covered_seconds missing_seconds sample_count valid_sample_count temp_min temp_max temp_avg humidity_avg door_open_seconds',
     };

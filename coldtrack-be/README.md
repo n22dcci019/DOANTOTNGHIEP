@@ -1,5 +1,79 @@
 # ColdTrack Backend
 
+## Bước 3.1 — MQTT ingest và sync-ack sau commit
+
+Migration duy nhất: `20261129084532_device_connection_state.sql`, migration thứ
+13. Chỉ thêm connection_state (nullable, online/offline), connection_id và
+connection_boot_id vào device_latest_state. Không sửa cột cũ, trigger, RLS, ACL,
+Auth hay 12 migration trước. Chỉ service role ghi bảng này như quyền hiện có.
+
+Chạy process riêng bằng `docker compose up -d --build ingest`, dùng TLS/CA và
+SERVICE_USER/SERVICE_PASSWORD trong `secrets/services/svc-ingest.env`. Ingest chỉ
+subscribe devices/+/telemetry, events, status, command-acks. Device_code trong
+payload phải khớp topic và tồn tại trong DB. JSON/schema sai bị bỏ qua, log topic,
+lý do/tên trường, không log mật khẩu hoặc toàn bộ payload và không gửi sync-ack.
+
+Telemetry theo đầy đủ envelope BE-0 4.3, schema_version=1; UUID, integer không
+âm/an toàn JavaScript, enum, boolean, tọa độ và quan hệ clock/mode được kiểm tra.
+Các giá trị cảm biến có thể null khi lỗi. Nhiệt ngoài [-30,10] vẫn lưu với
+out_of_range=true; không dùng ngưỡng điều khiển để loại mẫu. Giữ giờ thiết bị
+chính xác; time_source=unknown bắt buộc time_quality=unknown và chuẩn hóa
+measured_at_device=null, không thay bằng giờ server. received_at dùng giờ DB.
+Trip_id/session_id để null, không so sequence để loại mẫu. Unique
+(device_id,boot_id,sequence_no) vẫn chặn trùng cứng; vi phạm rollback, không ACK.
+
+Events nhận schema_version/device_code, event_id (hoặc message_id), type không
+rỗng, measured_at nullable (mặc định null) và payload object. Event_id ưu tiên
+khi có cả hai ID. Lưu nguyên envelope đã validate vào device_events.payload.
+Command ACK nhận schema_version/device_code/ack_id/command_id/result, reason và
+retry_after_seconds nullable; rejected cần reason không rỗng. Result chỉ
+applied/rejected/failed. ACK không tồn tại hoặc sai thiết bị không ghi DB/ACK.
+
+Dedup dùng SHA-256 JSON chuẩn hóa, không cache RAM: telemetry so projection
+đã ép kiểu PostgreSQL từ incoming và bản ghi đang lưu, giữ microsecond/numeric,
+loại id/received_at/trip_id/session_id/out_of_range là cột server hoặc suy ra.
+Events/command ACK so envelope JSON chuẩn hóa. Cùng ID và nội dung thì không
+INSERT lại, vẫn sync-ack; khác nội dung/thiết bị thì log dedup_conflict, không ghi
+và không ACK. Advisory lock transaction theo ID cùng khóa device ngăn race giữa
+nhiều process. ACK dùng (device_id,ack_id); telemetry/event ID là toàn cục.
+
+Sau **COMMIT thành công**, mới publish QoS1, retain=false vào
+`devices/{device_code}/sync-acks`, đúng JSON:
+
+```json
+{"schema_version":1,"device_code":"SIM-01","kind":"telemetry","message_id":"<UUID đã commit>"}
+```
+
+Kind là telemetry/message_id, event/event_id hoặc command_ack/ack_id. **Status
+không sync-ack.** Mỗi ACK dùng kết nối TLS sạch riêng, không reconnect/offline
+queue; publish lỗi sau commit không rollback. Thiết bị giữ SD, gửi lại dữ liệu;
+dedup đọc DB và xác nhận lại. MQTT PUBACK của thiết bị không thay sync-ack này.
+
+ACK command khóa device trước command, cùng thứ tự publisher. Chỉ command sent,
+chưa quá expires_at mới chuyển acked_applied/acked_rejected hoặc failed với
+device_failed. Config tương ứng applied đặt applied_at; rejected failed với
+reason, failed dùng reason hoặc device_failed. ACK cho terminal hoặc sent đã
+quá hạn chỉ lưu lịch sử, không đổi command/config; publisher vẫn chịu trách nhiệm
+quét timeout. Không hoàn ngân sách manual_off_issued_seconds.
+
+Status nhận schema_version/device_code/boot_id/connection_id/state. Status
+online và offline Last Will được xử lý theo thứ tự nhận (FIFO trong process),
+cập nhật connection_state/id/boot_id, last_received_at/updated_at. Không đụng
+telemetry, active_boot_id, last_sequence_no hay last_fresh_sample_at; online
+retained không chứng minh cảm biến tươi. Không ghi telemetry hoặc ACK từ status.
+
+`npm run test:ingest` reset DB local với 13 migration, seed/provision/sync rồi
+chạy PostgreSQL và Mosquitto TLS thật. Ca b SELECT bằng kết nối DB độc lập ngay
+khi nhận sync-ack. Ca r dùng TCP proxy TLS end-to-end: kết nối sync-ack mới chỉ
+được ngắt sau khi SELECT thấy commit, rồi dừng broker thật. Gửi lại sau phục hồi
+chỉ có một dòng và nhận lại ACK; không mock DB/MQTT, không hook test trong code
+sản phẩm. Test cũ trong bước này chỉ cập nhật số đếm migration lên 13.
+
+Chưa latest state nâng cao/boot sessions (3.2), gán chuyến (3.3), cảnh báo/phục
+hồi (3.4), rollup (3.5), đánh giá chuyến hay simulator/firmware. Test chỉ SIM-01/02,
+không gửi command tới thiết bị thật. Sau npm test chạy lại db:seed,
+device:provision, svc:provision, mqtt:sync, restart broker rồi bật ingest/publisher.
+
 ## Bước 2.8 — Cảnh báo và thông báo
 
 Migration duy nhất của bước này: `20261129072704_alerts_version.sql` (migration

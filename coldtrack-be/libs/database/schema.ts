@@ -197,6 +197,9 @@ export interface DeviceEvents {
 export interface DeviceLatestState {
   active_boot_id: string | null;
   config_version_no: number | null;
+  connection_boot_id: string | null;
+  connection_id: string | null;
+  connection_state: string | null;
   control_mode: string | null;
   device_id: string;
   door_open: boolean | null;

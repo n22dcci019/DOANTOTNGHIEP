@@ -98,11 +98,11 @@ describe('alerts API 2.8 (real PostgreSQL and Auth, SQL engine fixtures)', () =>
       values($1,$2,'be28','Fixture','Test notification','{}',coalesce($3::timestamptz,now()))`,[id,accounts[who].id,time??null]);return id;
   }
 
-  it('a,s: 12 migrations, only alerts_version added; original 11 checksums unchanged',async()=>{
-    expect((await db.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(12);
-    const migrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql'));expect(migrations).toHaveLength(12);
+  it('a,s: 13 migrations, only alerts_version added; original 11 checksums unchanged',async()=>{
+    expect((await db.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(13);
+    const migrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql'));expect(migrations).toHaveLength(13);
     expect(migrations.filter(name=>name.endsWith('_alerts_version.sql'))).toHaveLength(1);
-    expect(oldMigrations).toHaveLength(11);
+    expect(oldMigrations).toHaveLength(12);
     for(const file of oldMigrations) expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${file.name}`)).digest('hex')).toBe(file.hash);
   });
   it('b: assigned driver acknowledges, increases version, writes event and audit',async()=>{

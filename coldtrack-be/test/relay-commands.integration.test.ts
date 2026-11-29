@@ -118,8 +118,8 @@ describe('relay commands 2.6 option B (real PostgreSQL/Auth, shared nonrefundabl
     return (await db.query('select manual_off_issued_seconds,version from public.trips where id=$1', [f.id])).rows[0];
   }
 
-  it('a,q: 12 migrations applied; option B adds exactly relay.control to original driver capabilities', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(12);
+  it('a,q: 13 migrations applied; option B adds exactly relay.control to original driver capabilities', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(13);
     const permissions = (await db.query(`select p.code from public.role_permissions rp join public.roles r on r.id=rp.role_id
       join public.permissions p on p.id=rp.permission_id where r.code='driver' order by p.code`)).rows.map(row => row.code);
     expect(permissions).toEqual([...ORIGINAL_DRIVER_PERMISSIONS, 'relay.control'].sort());
