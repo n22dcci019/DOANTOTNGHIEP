@@ -35,7 +35,7 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
     sockets.add(remote);remote.on('close',()=>{sockets.delete(remote);socket.destroy();});socket.on('close',()=>remote.destroy());
     socket.pipe(remote).pipe(socket);
   });
-  const oldMigrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql')&&!name.endsWith('_device_connection_state.sql')&&!name.endsWith('_device_boots.sql')&&!name.endsWith('_latest_session_seq.sql'))
+  const oldMigrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql')&&!name.endsWith('_device_connection_state.sql')&&!name.endsWith('_device_boots.sql')&&!name.endsWith('_latest_session_seq.sql')&&!name.endsWith('_alert_engine_state.sql'))
     .map(name=>({name,hash:createHash('sha256').update(readFileSync(`../supabase/migrations/${name}`)).digest('hex')}));
   const docker=async(...args:string[])=>{await exec('docker',['compose',...args],{timeout:20000});};
   async function until(check:()=>boolean|Promise<boolean>,timeout=6000){
@@ -119,8 +119,8 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
     await Promise.all(clients.splice(0).map(close));for(const socket of sockets)socket.destroy();await new Promise<void>(resolve=>proxy.close(()=>resolve()));await pool.end();
   });
 
-  it('a,u: 15 migrations including 3.2; old 12 checksums unchanged',async()=>{
-    expect(await number('select count(*)::int n from supabase_migrations.schema_migrations')).toBe(15);
+  it('a,u: 16 migrations including 3.2; old 12 checksums unchanged',async()=>{
+    expect(await number('select count(*)::int n from supabase_migrations.schema_migrations')).toBe(16);
     expect(oldMigrations).toHaveLength(12);expect(readdirSync('../supabase/migrations').filter(n=>n.endsWith('_device_connection_state.sql'))).toHaveLength(1);
     for(const file of oldMigrations)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${file.name}`)).digest('hex')).toBe(file.hash);
     expect((await pool.query("select has_table_privilege('authenticated','public.device_latest_state','INSERT,UPDATE,DELETE') allowed")).rows[0].allowed).toBe(false);

@@ -46,8 +46,8 @@ describe('latest state 3.2: real PostgreSQL and Mosquitto TLS', () => {
     await until(()=>logs.some(r=>r.event==='ingest_ready'));
   });
   afterAll(async()=>{if(child&&child.exitCode===null)await new Promise<void>(r=>{child.once('exit',()=>r());child.kill();});await Promise.all(Object.values(clients).map(c=>c.endAsync()));await pool.end();});
-  it('a: 15 migrations and one-active partial unique index',async()=>{
-    expect((await pool.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(15);
+  it('a: 16 migrations and one-active partial unique index',async()=>{
+    expect((await pool.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(16);
     expect((await pool.query("select indexdef from pg_indexes where indexname='device_boots_one_active_per_device_idx'")).rows[0].indexdef).toMatch(/UNIQUE.*WHERE.*active/);
   });
   it('b: online session 1 then first live creates active boot and fresh latest',async()=>{

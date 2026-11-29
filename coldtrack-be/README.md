@@ -885,3 +885,54 @@ Chạy npm.cmd run test:trip-segments: reset 15 migration, seed/provision,
 20 lần đua giữa hai complete và một mẫu MQTT, kiểm tra ranh giới microsecond,
 phân đoạn nhiều chuyến/boot, backfill và vòng chờ khóa với API cấu hình.
 Chưa có engine cảnh báo và rollup; boot mới giữa chuyến chưa được gán chuyến.
+
+## Bước 3.4 — Engine cảnh báo
+
+Migration mới duy nhất: `20261129150828_alert_engine_state.sql` (migration 16).
+Bảng nội bộ bật RLS, không policy, không cấp quyền anon/authenticated.
+Ngoài các mốc bộ đếm, bảng giữ cursor telemetry và phiên bản cấu hình để không
+phát lại event sau restart hoặc nối bộ đếm qua lần thay cấu hình.
+
+Worker chạy publisher và engine trong cùng process. Engine quét ngay khi khởi
+động, sau đó mỗi 15 giây, chỉ xử lý chuyến in_transit. Các worker dùng khóa
+FOR NO KEY UPDATE SKIP LOCKED trên chuyến và FOR UPDATE trên state/alert;
+alert, event, audit và cursor cùng commit hoặc rollback. Engine không tạo lệnh
+thiết bị, không sửa ingest, latest state, phân đoạn chuyến hay API 2.8.
+
+Temp high/low và cửa cần 120 giây bằng chứng liên tục. Khoảng giữa mẫu tối đa
+30 giây cho thiết bị thật, 60 giây cho mô phỏng (devices.is_simulated); vượt
+mốc này hoặc mẫu không hợp lệ đặt lại chuỗi. Nhiệt ngoài [-30,10] không dùng
+đánh giá nhiệt. Cấu hình nhiệt lấy phiên bản mới nhất có status approved/sent
+của đúng chuyến và thiết bị; không có cấu hình thì bỏ đánh giá nhiệt.
+
+Chỉ temp="ok"/door="ok" (không phân biệt hoa thường) mới được tính cho cảm
+biến tương ứng. Khóa vắng mặt, sensor_status null/{}, giá trị khác "ok" hoặc
+không phải chuỗi đều không chứng minh chất lượng, đặt lại bộ đếm tương ứng.
+Lỗi temp không ảnh hưởng bộ đếm cửa và ngược lại; humidity/gps không tạo rule.
+Lỗi cảm biến kéo dài không tạo cảnh báo riêng. Firmware phải gửi sensor_status
+đầy đủ; kiểm tra hợp đồng này ở F3.
+
+Kết nối độc lập chất lượng cảm biến: mọi mẫu live, time_quality good và có giờ
+đo được tính vào alert_engine_state.last_fresh_at. Đọc theo device_id, kể cả
+trip_id null sau đổi boot. Quá 300 giây từ mẫu cuối (hoặc departed_at nếu chưa
+có mẫu) mở connection_lost; mẫu live tươi đầu tiên ghi recovered_at. Backfill
+không cập nhật freshness kết nối hoặc tạo cảnh báo realtime.
+
+Phục hồi nhiệt cần 120 giây trong [min+0.5,max-0.5]; cửa cần 120 giây đóng.
+Engine ghi recovered_at nhưng giữ nguyên status open/acknowledged. Vi phạm
+liên tục không phát recurred lặp mỗi tick. Một chuỗi vi phạm mới đủ 120 giây
+trước khi admin resolve dùng lại dòng cũ, xóa recovered_at nếu có và ghi
+recurred. Sau resolve, chuỗi mới tạo dòng open mới với event opened.
+Mọi mở/phục hồi/tái diễn có event và audit actor_id null; các thay đổi tăng
+version để API 2.8 tiếp tục kiểm tra optimistic concurrency.
+
+Chạy `npm.cmd run test:alert-engine` để chuẩn bị 16 migration, seed/provision,
+Mosquitto TLS và chạy worker thật. Telemetry test chèn SQL với giờ đo kiểm
+soát; không mock DB/MQTT và không gửi lệnh tới thiết bị thật. Suite gồm p2-p7,
+20 lần chạy hai worker, restart, API acknowledge/resolve, cadence 15 giây,
+biên microsecond và rollback khi ghi event lỗi.
+
+Giới hạn: chưa triển khai luồng realtime 3.8, rollup hoặc đánh giá chuyến.
+Chu kỳ lấy từ cờ mô phỏng là giả định cấu hình, không tự suy từ lưu lượng.
+Mẫu live đến muộn hơn timeline đã xử lý không làm lùi bộ đếm; phân tích lịch
+sử backfill thuộc bước sau. Ingest.last_fresh_sample_at giữ nguyên quy tắc 3.2.

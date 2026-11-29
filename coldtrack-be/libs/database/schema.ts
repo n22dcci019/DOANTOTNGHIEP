@@ -52,6 +52,18 @@ export interface AccountInvitations {
   used_by: string | null;
 }
 
+export interface AlertEngineState {
+  config_version_id: string | null;
+  device_id: string;
+  last_fresh_at: Timestamp | null;
+  last_reading_id: Generated<Int8>;
+  last_sample_at: Timestamp | null;
+  rule: string;
+  started_at: Timestamp | null;
+  status: Generated<string>;
+  trip_id: string;
+}
+
 export interface AlertEvents {
   actor_id: string | null;
   alert_id: string;
@@ -463,6 +475,7 @@ export interface Vehicles {
 export interface DB {
   account_access: AccountAccess;
   account_invitations: AccountInvitations;
+  alert_engine_state: AlertEngineState;
   alert_events: AlertEvents;
   alerts: Alerts;
   audit_logs: AuditLogs;
