@@ -33,16 +33,16 @@ export class TemperatureConfigsService {
       throw new ApiError('VALIDATION_FAILED');
     }
     return asService(this.db, async tx => {
-      // Parent -> trip -> device agrees with depart and shipment cancellation.
-      const scope = await tx.selectFrom('trips').select('shipment_id').where('id', '=', id).executeTakeFirst();
+      // Parent -> device -> trip also permits ingest's trip FK check to finish.
+      const scope = await tx.selectFrom('trips').select(['shipment_id', 'device_id']).where('id', '=', id).executeTakeFirst();
       if (!scope) throw new ApiError('NOT_FOUND');
       const shipment = await tx.selectFrom('shipments').select('id').where('id', '=', scope.shipment_id)
         .where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
+      const device = await tx.selectFrom('devices').selectAll().where('id', '=', scope.device_id).forUpdate().executeTakeFirstOrThrow();
       const trip = await tx.selectFrom('trips').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
       if (!shipment || !trip) throw new ApiError('NOT_FOUND');
       if (!['scheduled', 'in_transit'].includes(trip.status)) throw new ApiError('UNPROCESSABLE');
       assertVersion(trip, body.version);
-      const device = await tx.selectFrom('devices').selectAll().where('id', '=', trip.device_id).forUpdate().executeTakeFirstOrThrow();
       const number = device.next_config_version_no;
       await tx.updateTable('devices').set({ next_config_version_no: sql<number>`next_config_version_no + 1` }).where('id', '=', device.id).execute();
       const superseded = await tx.updateTable('temperature_config_versions').set({ status: 'superseded',

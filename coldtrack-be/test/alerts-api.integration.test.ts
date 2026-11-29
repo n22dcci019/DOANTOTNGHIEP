@@ -28,7 +28,7 @@ describe('alerts API 2.8 (real PostgreSQL and Auth, SQL engine fixtures)', () =>
   const accounts: Record<string,{id:string;token:string}> = {};
   const fixtures: Array<{id:string;trip:string;owner:string;driver:string}> = [];
   const expectedWrites: Array<{id:string;actor:string;action:string}> = [];
-  const oldMigrations = readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql')&&!name.endsWith('_alerts_version.sql'))
+  const oldMigrations = readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql')&&!name.endsWith('_alerts_version.sql')&&!name.endsWith('_device_boots.sql')&&!name.endsWith('_latest_session_seq.sql'))
     .map(name=>({name,hash:createHash('sha256').update(readFileSync(`../supabase/migrations/${name}`)).digest('hex')}));
   let app: INestApplication | undefined; let base: string;
   const logs: string[] = [];
@@ -98,9 +98,9 @@ describe('alerts API 2.8 (real PostgreSQL and Auth, SQL engine fixtures)', () =>
       values($1,$2,'be28','Fixture','Test notification','{}',coalesce($3::timestamptz,now()))`,[id,accounts[who].id,time??null]);return id;
   }
 
-  it('a,s: 13 migrations, only alerts_version added; original 11 checksums unchanged',async()=>{
-    expect((await db.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(13);
-    const migrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql'));expect(migrations).toHaveLength(13);
+  it('a,s: 15 migrations including 3.2; prior 12 checksums unchanged',async()=>{
+    expect((await db.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(15);
+    const migrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql'));expect(migrations).toHaveLength(15);
     expect(migrations.filter(name=>name.endsWith('_alerts_version.sql'))).toHaveLength(1);
     expect(oldMigrations).toHaveLength(12);
     for(const file of oldMigrations) expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${file.name}`)).digest('hex')).toBe(file.hash);

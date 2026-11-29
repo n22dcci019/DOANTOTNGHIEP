@@ -32,16 +32,16 @@ export class RelayCommandsService {
     try {
       return await asService(this.db, async tx => {
         const scope = await this.scoped(tx, principal, id);
-        // Consistent parent -> trip -> device order across trip/config/relay APIs.
+        // Consistent parent -> device -> trip order with ingest attribution.
         const parent = await tx.selectFrom('shipments').select('id').where('id', '=', scope.shipment_id)
           .where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
+        await tx.selectFrom('devices').select('id').where('id', '=', scope.device_id).forUpdate().executeTakeFirstOrThrow();
         let query = tx.selectFrom('trips').selectAll().where('id', '=', id).where('shipment_id', '=', scope.shipment_id);
         if (principal.roleCode === 'driver') query = query.where('driver_id', '=', principal.userId);
         const trip = await query.forUpdate().executeTakeFirst();
         if (!parent || !trip) throw new ApiError('NOT_FOUND');
         if (trip.status !== 'in_transit') throw new ApiError('UNPROCESSABLE');
         assertVersion(trip, body.version);
-        await tx.selectFrom('devices').select('id').where('id', '=', trip.device_id).forUpdate().executeTakeFirstOrThrow();
         const fresh = await tx.selectFrom('device_latest_state').select('device_id').where('device_id', '=', trip.device_id)
           .where('last_fresh_sample_at', '>=', sql<Date>`clock_timestamp() - interval '60 seconds'`)
           .where('last_fresh_sample_at', '<=', sql<Date>`clock_timestamp()`).executeTakeFirst();

@@ -106,14 +106,17 @@ describe('trips API 2.4 (real PostgreSQL, Auth and private Storage; SQL telemetr
   async function telemetry(f: Fixture, age = 0) {
     // Synthetic sensor data inserted into PostgreSQL: no MQTT/ingest path is
     // exercised here. Ingest transport and attribution are tested in BE-3.1.
-    const boot = randomUUID();
+    const active = (await db.query("select boot_id from public.device_boots where device_id=$1 and status='active'", [f.device_id])).rows[0];
+    const boot = active?.boot_id ?? randomUUID();
+    if (!active) await db.query("insert into public.device_boots(device_id,boot_id,status) values($1,$2,'active')", [f.device_id, boot]);
+    const seq = (await db.query('select coalesce(max(sequence_no),0)+1 n from public.telemetry_readings where device_id=$1 and boot_id=$2', [f.device_id, boot])).rows[0].n;
     const stamp = (await db.query<{ stamp: Date }>("select clock_timestamp() - $1 * interval '1 second' as stamp", [age])).rows[0].stamp;
     await db.query(`insert into public.telemetry_readings(message_id,device_id,trip_id,boot_id,sequence_no,monotonic_ms,
       measured_at_device,time_source,time_quality,received_at,is_backfill,temperature_c)
-      values($1,$2,$3,$4,1,1,$5,'ntp','good',now(),false,-19)`, [randomUUID(), f.device_id, f.id, boot, stamp]);
+      values($1,$2,$3,$4,$6,$6,$5,'ntp','good',now(),false,-19)`, [randomUUID(), f.device_id, f.id, boot, stamp, seq]);
     await db.query(`insert into public.device_latest_state(device_id,active_boot_id,last_sequence_no,last_fresh_sample_at,last_received_at,temperature_c,updated_at)
       values($1,$2,1,$3,now(),-19,now()) on conflict(device_id) do update set
-      last_fresh_sample_at=excluded.last_fresh_sample_at,last_received_at=excluded.last_received_at,updated_at=excluded.updated_at`, [f.device_id, boot, stamp]);
+      active_boot_id=excluded.active_boot_id,last_fresh_sample_at=excluded.last_fresh_sample_at,last_received_at=excluded.last_received_at,updated_at=excluded.updated_at`, [f.device_id, boot, stamp]);
   }
   async function get(f: Fixture) {
     const response = await request(`/trips/${f.id}`, f.owner); expect(response.status).toBe(200); return await response.json() as Trip;
@@ -135,8 +138,8 @@ describe('trips API 2.4 (real PostgreSQL, Auth and private Storage; SQL telemetr
     const result = await response.json() as Proof; objects.add(result.photo_path); return result;
   }
 
-  it('a: uses all 13 migrations and private delivery-proofs bucket', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(13);
+  it('a: uses all 15 migrations and private delivery-proofs bucket', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(15);
     expect((await db.query("select public from storage.buckets where id='delivery-proofs'")).rows[0].public).toBe(false);
   });
   it('b: assigned driver departs with fresh telemetry; both rows and versions change', async () => {

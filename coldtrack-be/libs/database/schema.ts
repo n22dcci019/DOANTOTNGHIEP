@@ -127,6 +127,16 @@ export interface DeviceAssignments {
   vehicle_id: string;
 }
 
+export interface DeviceBoots {
+  boot_id: string;
+  device_id: string;
+  end_reason: string | null;
+  ended_at: Timestamp | null;
+  id: Generated<Int8>;
+  started_at: Generated<Timestamp>;
+  status: string;
+}
+
 export interface DeviceCommandAcks {
   ack_id: string;
   command_id: Int8;
@@ -208,6 +218,7 @@ export interface DeviceLatestState {
   last_fresh_sample_at: Timestamp | null;
   last_received_at: Timestamp | null;
   last_sequence_no: Int8 | null;
+  last_session_seq: Int8 | null;
   lat: Numeric | null;
   lng: Numeric | null;
   manual_expires_at: Timestamp | null;
@@ -459,6 +470,7 @@ export interface DB {
   customer_trips_view: CustomerTripsView;
   delivery_proofs: DeliveryProofs;
   device_assignments: DeviceAssignments;
+  device_boots: DeviceBoots;
   device_command_acks: DeviceCommandAcks;
   device_command_attempts: DeviceCommandAttempts;
   device_commands: DeviceCommands;

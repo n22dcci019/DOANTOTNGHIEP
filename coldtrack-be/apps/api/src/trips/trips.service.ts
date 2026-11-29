@@ -31,12 +31,14 @@ export class TripsService {
   }
 
   private async locked(tx: Transaction<DB>, principal: Principal, id: string) {
-    const scoped = await tx.selectFrom('trips').select('shipment_id').where('id', '=', id)
+    const scoped = await tx.selectFrom('trips').select(['shipment_id', 'device_id']).where('id', '=', id)
       .where('driver_id', '=', principal.userId).executeTakeFirst();
     if (!scoped) throw new ApiError('NOT_FOUND');
     // Same parent -> trip lock order as shipments.cancel, avoiding cross-action deadlocks.
     const shipment = await tx.selectFrom('shipments').selectAll().where('id', '=', scoped.shipment_id)
       .where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
+    // Match ingest's device -> session order, including when no segment exists yet.
+    await tx.selectFrom('devices').select('id').where('id', '=', scoped.device_id).forUpdate().executeTakeFirstOrThrow();
     const trip = await tx.selectFrom('trips').selectAll().where('id', '=', id).where('shipment_id', '=', scoped.shipment_id)
       .where('driver_id', '=', principal.userId).forUpdate().executeTakeFirst();
     if (!shipment || !trip) throw new ApiError('NOT_FOUND');
@@ -82,9 +84,18 @@ export class TripsService {
       const config = await tx.selectFrom('temperature_config_versions').select(['id', 'config_version_no'])
         .where('trip_id', '=', trip.id).where('status', '!=', 'superseded').orderBy('config_version_no', 'desc').executeTakeFirst();
       if (config && fresh.config_version_no !== config.config_version_no) throw new ApiError('UNPROCESSABLE');
+      const boot = await tx.selectFrom('device_boots').select('boot_id').where('device_id', '=', trip.device_id)
+        .where('status', '=', 'active').forUpdate().executeTakeFirst();
+      if (!boot) throw new ApiError('UNPROCESSABLE');
+      const sample = await tx.selectFrom('telemetry_readings').select('monotonic_ms').where('device_id', '=', trip.device_id)
+        .where('boot_id', '=', boot.boot_id).where('is_backfill', '=', false).orderBy('sequence_no', 'desc').executeTakeFirst();
+      const segment = await tx.insertInto('device_sessions').values({ device_id: trip.device_id, boot_id: boot.boot_id,
+        trip_id: trip.id, started_at: sql<Date>`clock_timestamp()`, ended_at: null,
+        start_monotonic_ms: sample?.monotonic_ms ?? null, end_monotonic_ms: null }).returning('id').executeTakeFirstOrThrow();
       // Telemetry, not ACK state, proves the device is using this configuration.
       // No config preserves 2.4 behavior; only superseded rows do not select one.
-      const updated = await tx.updateTable('trips').set({ status: 'in_transit', departed_at: sql<Date>`clock_timestamp()`,
+      const updated = await tx.updateTable('trips').set({ status: 'in_transit',
+        departed_at: sql<Date>`(select started_at from public.device_sessions where id=${segment.id})`,
         departure_config_version_id: config?.id ?? null,
         version: sql<number>`version + 1`, updated_at: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       await tx.updateTable('shipments').set({ status: 'in_transit', version: sql<number>`version + 1`, updated_at: new Date() })
@@ -103,7 +114,22 @@ export class TripsService {
       assertVersion(trip, body.version);
       const proof = await tx.selectFrom('delivery_proofs').select('id').where('trip_id', '=', id).executeTakeFirst();
       if (!proof) throw new ApiError('UNPROCESSABLE');
-      const updated = await tx.updateTable('trips').set({ status: 'completed', completed_at: sql<Date>`clock_timestamp()`,
+      const segments = await tx.selectFrom('device_sessions').select(['id', 'boot_id']).where('device_id', '=', trip.device_id)
+        .where('trip_id', '=', id).where('ended_at', 'is', null).orderBy('id').forUpdate().execute();
+      const { rows: [boundary] } = await sql<{ at: string }>`select clock_timestamp()::text as at`.execute(tx);
+      for (const segment of segments) {
+        await tx.updateTable('device_sessions').set({ ended_at: sql<Date>`${boundary.at}::timestamptz`,
+          end_monotonic_ms: sql<string>`(select monotonic_ms from public.telemetry_readings
+            where device_id=${trip.device_id} and boot_id=${segment.boot_id} and trip_id=${id}
+              and measured_at_device < ${boundary.at}::timestamptz order by sequence_no desc limit 1)` })
+          .where('id', '=', segment.id).execute();
+        // A sample may have arrived before complete with a future device clock.
+        // Reconcile the now-known exclusive boundary within this transaction.
+        await tx.updateTable('telemetry_readings').set({ trip_id: null, session_id: null }).where('device_id', '=', trip.device_id)
+          .where('boot_id', '=', segment.boot_id).where('trip_id', '=', id)
+          .where('measured_at_device', '>=', sql<Date>`${boundary.at}::timestamptz`).execute();
+      }
+      const updated = await tx.updateTable('trips').set({ status: 'completed', completed_at: sql<Date>`${boundary.at}::timestamptz`,
         result: 'pending_evaluation', version: sql<number>`version + 1`, updated_at: new Date() })
         .where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       await tx.updateTable('shipments').set({ status: 'completed', version: sql<number>`version + 1`, updated_at: new Date() })

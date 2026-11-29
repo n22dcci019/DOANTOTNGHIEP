@@ -37,10 +37,72 @@ export class Ingest {
       return 'duplicate';
     }
     const fields = Object.keys(flat); const values = Object.values(flat);
+    if ((await db.query('select 1 from public.telemetry_readings where device_id=$1 and boot_id=$2 and sequence_no=$3',
+      [device, data.boot_id, data.sequence_no])).rowCount) throw new Drop('sequence_conflict');
     await db.query(`insert into public.telemetry_readings(${fields.join(',')},out_of_range,received_at)
       values(${fields.map((_, i) => `$${i + 1}`).join(',')},$${fields.length + 1},clock_timestamp())`,
     [...values, data.temperature_c !== null && (data.temperature_c < -30 || data.temperature_c > 10)]);
+    await this.latest(db, device, data);
+    await this.assignTrip(db, device, data);
     return 'inserted';
+  }
+
+  private async assignTrip(db: pg.PoolClient, device: string, data: Telemetry) {
+    if (data.measured_at_device === null) return;
+    const segments = (await db.query<{ id: string; trip_id: string }>(`select id,trip_id from public.device_sessions
+      where device_id=$1 and boot_id=$2 and started_at <= $3::timestamptz
+        and (ended_at is null or $3::timestamptz < ended_at) order by id for update`,
+    [device, data.boot_id, data.measured_at_device])).rows;
+    if (segments.length > 1) {
+      this.log({ event: 'overlapping_trip_segments', level: 'warn', device_id: device, boot_id: data.boot_id, message_id: data.message_id });
+      return;
+    }
+    if (segments.length === 1 && segments[0].trip_id !== null) {
+      await db.query('update public.telemetry_readings set trip_id=$2,session_id=$3 where message_id=$1 and trip_id is null',
+        [data.message_id, segments[0].trip_id, segments[0].id]);
+    }
+  }
+
+  private async latest(db: pg.PoolClient, device: string, data: Telemetry) {
+    // The parent devices row is already locked: it also serializes first-row creation.
+    let state = (await db.query('select * from public.device_latest_state where device_id=$1 for update', [device])).rows[0];
+    if (!state && data.is_backfill) return;
+    if (!state) {
+      await db.query('insert into public.device_latest_state(device_id,updated_at) values($1,now())', [device]);
+      state = (await db.query('select * from public.device_latest_state where device_id=$1 for update', [device])).rows[0];
+    }
+    await db.query('update public.device_latest_state set last_received_at=now(),updated_at=now() where device_id=$1', [device]);
+    if (data.is_backfill) return;
+    const boot = (await db.query('select status from public.device_boots where device_id=$1 and boot_id=$2 for update', [device, data.boot_id])).rows[0];
+    if (boot?.status === 'ended') return;
+    if (state.active_boot_id !== data.boot_id) {
+      if (state.active_boot_id !== null && !(state.connection_state === 'online' && state.last_session_seq !== null && state.connection_boot_id === data.boot_id)) {
+        this.log({ event: 'unconfirmed_boot', device_id: device, message_id: data.message_id, boot_id: data.boot_id });
+        return;
+      }
+      await db.query('select id from public.device_boots where device_id=$1 and status=\'active\' for update', [device]);
+      const segments = (await db.query<{ id: string; trip_id: string }>(`select id,trip_id from public.device_sessions
+        where device_id=$1 and boot_id=$2 and ended_at is null order by id for update`, [device, state.active_boot_id])).rows;
+      for (const segment of segments) {
+        await db.query(`update public.device_sessions set ended_at=(select received_at from public.telemetry_readings where message_id=$2),
+          end_monotonic_ms=(select monotonic_ms from public.telemetry_readings where device_id=$3 and boot_id=$4 order by sequence_no desc limit 1)
+          where id=$1`, [segment.id,data.message_id,device,state.active_boot_id]);
+        await db.query(`update public.telemetry_readings set trip_id=null,session_id=null
+          where device_id=$1 and boot_id=$2 and trip_id=$3 and measured_at_device >=
+            (select ended_at from public.device_sessions where id=$4)`, [device,state.active_boot_id,segment.trip_id,segment.id]);
+        this.log({ event: 'boot_changed_during_trip', level: 'warn', message: 'boot đổi giữa chuyến',
+          device_id: device, trip_id: segment.trip_id, boot_id: data.boot_id, message_id: data.message_id });
+      }
+      await db.query("update public.device_boots set status='ended',ended_at=now(),end_reason='replaced' where device_id=$1 and status='active'", [device]);
+      await db.query("insert into public.device_boots(device_id,boot_id,status) values($1,$2,'active')", [device, data.boot_id]);
+    } else if (state.last_sequence_no !== null && BigInt(data.sequence_no) <= BigInt(state.last_sequence_no)) return;
+    await db.query(`update public.device_latest_state set active_boot_id=$2,last_sequence_no=$3,
+      temperature_c=$4,humidity_pct=$5,door_open=$6,gps_fix=$7,lat=$8,lng=$9,relay_state=$10,control_mode=$11,
+      manual_expires_at=$12,config_version_no=$13,
+      last_fresh_sample_at=case when $14 then $15::timestamptz else last_fresh_sample_at end where device_id=$1`,
+    [device,data.boot_id,data.sequence_no,data.temperature_c,data.humidity_pct,data.door_open,data.gps.fix,data.gps.lat,data.gps.lng,
+      data.relay_state,data.control_mode,data.manual_expires_at,data.config_version_no,
+      data.time_quality === 'good' && data.measured_at_device !== null,data.measured_at_device]);
   }
 
   private async event(db: pg.PoolClient, device: string, data: DeviceEvent) {
@@ -81,10 +143,17 @@ export class Ingest {
   }
 
   private async status(db: pg.PoolClient, device: string, data: Status) {
-    await db.query(`insert into public.device_latest_state(device_id,last_received_at,updated_at,connection_state,connection_id,connection_boot_id)
-      values($1,clock_timestamp(),clock_timestamp(),$2,$3,$4) on conflict(device_id) do update set
-      last_received_at=excluded.last_received_at,updated_at=excluded.updated_at,connection_state=excluded.connection_state,
-      connection_id=excluded.connection_id,connection_boot_id=excluded.connection_boot_id`, [device, data.state, data.connection_id, data.boot_id]);
+    const state = (await db.query('select * from public.device_latest_state where device_id=$1 for update', [device])).rows[0];
+    if (data.state === 'offline') {
+      if (!state || state.connection_id !== data.connection_id) return 'stale_connection_ignored';
+      await db.query("update public.device_latest_state set connection_state='offline',updated_at=now() where device_id=$1", [device]);
+    } else {
+      if (state?.last_session_seq !== null && state?.last_session_seq !== undefined && BigInt(data.session_seq!) <= BigInt(state.last_session_seq)) return 'stale_connection_ignored';
+      await db.query(`insert into public.device_latest_state(device_id,updated_at,connection_state,connection_id,connection_boot_id,last_session_seq)
+        values($1,now(),'online',$2,$3,$4) on conflict(device_id) do update set updated_at=now(),connection_state='online',
+        connection_id=excluded.connection_id,connection_boot_id=excluded.connection_boot_id,last_session_seq=excluded.last_session_seq`,
+      [device,data.connection_id,data.connection_boot_id,data.session_seq]);
+    }
     return 'status_updated';
   }
 

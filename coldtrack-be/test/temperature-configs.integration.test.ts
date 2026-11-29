@@ -103,14 +103,17 @@ describe('temperature configs 2.5 (real PostgreSQL/Auth; no command publishing)'
   }
   async function telemetry(f: Fixture, number: number | null, age = 0) {
     // SQL fixtures, not an ingest or ACK simulation.
+    const active = (await db.query("select boot_id from public.device_boots where device_id=$1 and status='active'", [f.device])).rows[0];
+    const boot = active?.boot_id ?? randomUUID();
+    if (!active) await db.query("insert into public.device_boots(device_id,boot_id,status) values($1,$2,'active')", [f.device, boot]);
     await db.query(`insert into public.device_latest_state(device_id,last_received_at,last_fresh_sample_at,config_version_no,updated_at)
       values($1,now(),clock_timestamp()-$3*interval '1 second',$2,now()) on conflict(device_id) do update set
       last_received_at=excluded.last_received_at,last_fresh_sample_at=excluded.last_fresh_sample_at,
       config_version_no=excluded.config_version_no,updated_at=excluded.updated_at`, [f.device, number, age]);
   }
 
-  it('a: all 13 migrations are applied', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(13);
+  it('a: all 15 migrations are applied', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(15);
   });
   it('b,c: first config, wire command, pending outbox and audits are committed together', async () => {
     const f = await fixture(); const config = await create(f);

@@ -814,3 +814,74 @@ npm.cmd run db:migration -- ten_migration
 Supabase CLI là công cụ migration duy nhất. Không dùng Kysely migrator hoặc hệ migration ORM khác. Chưa có migration nghiệp vụ ở giai đoạn cài đặt.
 
 Tắt dịch vụ local: `npm.cmd run mqtt:down` và `npm.cmd run db:stop`. Các lệnh này không chủ động xóa volume dữ liệu. `db:reset` là lệnh xóa và dựng lại database local, chỉ dùng khi cần reset môi trường phát triển.
+
+## Bước 3.2 — Boot, latest state và phiên kết nối
+
+Hai migration duy nhất của bước này là `20261129102348_device_boots.sql`
+và `20261129102408_latest_session_seq.sql`. `device_sessions` dành cho các
+đoạn dữ liệu/chuyến, không dùng để quản lý vòng đời boot.
+
+Status dùng hợp đồng sau (online bắt buộc có `session_seq`):
+
+```json
+{"schema_version":1,"device_code":"SIM-01","state":"online","boot_id":"<uuid>","connection_id":"<uuid>","connection_boot_id":"<uuid>","session_seq":1}
+```
+
+Thiết bị phải lưu bền vững `session_seq`, tăng trước mỗi kết nối thành công,
+không reset khi reboot. Online có session nhỏ hơn hoặc bằng session đã nhận
+bị bỏ qua hoàn toàn. Offline chỉ đổi trạng thái nếu connection_id trùng kết nối
+hiện tại. Status không làm mới `last_received_at` hay `last_fresh_sample_at`.
+Firmware và simulator hiện chưa được nâng cấp theo hợp đồng này.
+
+Boot đầu tiên được mở từ mẫu live đầu tiên. Boot tiếp theo cần online hợp lệ
+của kết nối hiện tại; việc thay boot diễn ra khi nhận mẫu live tương ứng.
+Boot ended không được mở lại. Backfill không chuyển boot hoặc đổi các giá trị
+cảm biến hiện tại. Mẫu live không có online xác nhận được lưu lịch sử và ghi
+log `unconfirmed_boot` để điều tra.
+
+Telemetry được ghi trước khi cập nhật latest trong cùng transaction. Dòng
+thiết bị bảo vệ việc tạo latest lần đầu; latest và boot được khóa FOR UPDATE.
+Trong cùng boot, chỉ sequence lớn hơn được cập nhật các giá trị hiện tại.
+Trùng message_id/nội dung được ACK lại; sequence đã tồn tại với message_id
+khác bị log `sequence_conflict`, không ghi và không ACK. Freshness dùng giờ đo
+của mẫu live, time_quality good, được chấp nhận vào latest; không lấy giờ nhận
+thay giờ đo. Mọi telemetry mới được lưu cập nhật last_received_at trên latest
+đã tồn tại; backfill trước mẫu live/status đầu tiên chỉ được lưu lịch sử.
+
+Chạy `npm.cmd run test:latest-state` để reset 15 migration, seed/provision,
+đồng bộ và restart Mosquitto rồi chạy suite PostgreSQL/MQTT TLS thật.
+Suite đồng thời dùng các ingest instance và DB connection độc lập để kiểm tra
+khóa transaction; các kịch bản còn lại gửi qua Mosquitto tới ingest process.
+Chưa có stale 60 giây, mất tín hiệu 300 giây, gán chuyến, cảnh báo hay rollup.
+
+
+## Bước 3.3 — Phân đoạn chuyến và gán telemetry
+
+Bước này giữ nguyên 15 migration. Depart yêu cầu boot active trong device_boots,
+tạo một device_sessions có started_at bằng chính departed_at; start_monotonic_ms
+lấy theo sequence lớn nhất của mẫu live thuộc boot đó, hoặc null nếu chưa có.
+Complete đóng phân đoạn còn mở của chuyến với cùng mốc completed_at; phân đoạn
+đã đóng khi đổi boot được giữ nguyên. Không tạo phân đoạn trước depart.
+
+Ingest ghi telemetry, cập nhật latest rồi tìm phân đoạn dưới khóa FOR UPDATE,
+cùng transaction. Chỉ gán trip_id/session_id khi đúng device, boot và đúng một
+phân đoạn chứa measured_at_device trong [started_at, ended_at). Giờ đo null
+không được gán; phân đoạn chồng lấn được log overlapping_trip_segments và để
+trip_id null. Backfill dùng cùng quy tắc theo giờ đo, không theo chuyến hiện tại.
+Dedup vẫn bỏ qua các cột dẫn xuất trip_id/session_id khi so nội dung gốc.
+
+Boot thay thế đóng phân đoạn mở của boot cũ tại received_at phía server của mẫu
+live đầu tiên được chấp nhận cho boot mới, ghi boot_changed_during_trip. Không
+tạo phân đoạn mới: chuyến vẫn in_transit nhưng mẫu boot mới để trip_id null.
+Complete/đổi boot cũng bỏ gán các mẫu đã nhận sớm có giờ đo nằm sau ranh giới
+đóng vừa xác định; không thay đổi latest để thực hiện việc này.
+
+Các API trip/config/relay thống nhất khóa shipment -> device -> trip, sau đó
+khóa phân đoạn. Điều này tránh vòng chờ giữa khóa thiết bị của ingest và kiểm
+tra FK telemetry.trip_id. Không đổi quyền, topic hoặc hợp đồng sync-ack.
+
+Chạy npm.cmd run test:trip-segments: reset 15 migration, seed/provision,
+đồng bộ và restart Mosquitto rồi chạy PostgreSQL/Auth/MQTT TLS thật. Suite có
+20 lần đua giữa hai complete và một mẫu MQTT, kiểm tra ranh giới microsecond,
+phân đoạn nhiều chuyến/boot, backfill và vòng chờ khóa với API cấu hình.
+Chưa có engine cảnh báo và rollup; boot mới giữa chuyến chưa được gán chuyến.

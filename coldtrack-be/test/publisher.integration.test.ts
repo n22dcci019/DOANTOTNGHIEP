@@ -112,9 +112,9 @@ describe('publisher 2.7 (real PostgreSQL/Auth/Mosquitto TLS)', () => {
   });
   afterAll(async () => { await stopWorkers(); await app?.close(); Logger.overrideLogger(new Logger()); await pool.end(); });
 
-  it('a,r: exactly 13 unchanged migrations', async () => {
-    expect((await pool.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(13);
-    expect(beforeHashes).toHaveLength(13); expect(hashes()).toEqual(beforeHashes);
+  it('a,r: 15 migrations, checksums unchanged during publisher tests', async () => {
+    expect((await pool.query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(15);
+    expect(beforeHashes).toHaveLength(15); expect(hashes()).toEqual(beforeHashes);
   });
   it('b,c: API config reaches SIM-01 over TLS within 3s, with durable attempt and published outbox', async () => {
     await observer(); const f=await fixture(); const config=await create(f,'config');

@@ -34,7 +34,9 @@ export const commandAckSchema = z.object({
   reason: z.string().regex(/\S/u).nullable().default(null), retry_after_seconds: integer.nullable().default(null),
 }).strict().refine(value => value.result !== 'rejected' || value.reason !== null, { message: 'Rejection reason required' });
 
-export const statusSchema = z.object({ ...envelope, boot_id: uuid, connection_id: uuid, state: z.enum(['online', 'offline']) }).strict();
+export const statusSchema = z.object({ ...envelope, boot_id: uuid, connection_id: uuid,
+  connection_boot_id: uuid, session_seq: integer.optional(), state: z.enum(['online', 'offline']) }).strict()
+  .refine(value => value.state !== 'online' || value.session_seq !== undefined, { path: ['session_seq'], message: 'Online requires session_seq' });
 
 export type Telemetry = z.infer<typeof telemetrySchema>;
 export type DeviceEvent = z.infer<typeof eventSchema>;

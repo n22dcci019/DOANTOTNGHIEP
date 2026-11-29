@@ -35,7 +35,7 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
     sockets.add(remote);remote.on('close',()=>{sockets.delete(remote);socket.destroy();});socket.on('close',()=>remote.destroy());
     socket.pipe(remote).pipe(socket);
   });
-  const oldMigrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql')&&!name.endsWith('_device_connection_state.sql'))
+  const oldMigrations=readdirSync('../supabase/migrations').filter(name=>name.endsWith('.sql')&&!name.endsWith('_device_connection_state.sql')&&!name.endsWith('_device_boots.sql')&&!name.endsWith('_latest_session_seq.sql'))
     .map(name=>({name,hash:createHash('sha256').update(readFileSync(`../supabase/migrations/${name}`)).digest('hex')}));
   const docker=async(...args:string[])=>{await exec('docker',['compose',...args],{timeout:20000});};
   async function until(check:()=>boolean|Promise<boolean>,timeout=6000){
@@ -119,8 +119,8 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
     await Promise.all(clients.splice(0).map(close));for(const socket of sockets)socket.destroy();await new Promise<void>(resolve=>proxy.close(()=>resolve()));await pool.end();
   });
 
-  it('a,u: 13 migrations, only device_connection_state new; old 12 checksums unchanged',async()=>{
-    expect(await number('select count(*)::int n from supabase_migrations.schema_migrations')).toBe(13);
+  it('a,u: 15 migrations including 3.2; old 12 checksums unchanged',async()=>{
+    expect(await number('select count(*)::int n from supabase_migrations.schema_migrations')).toBe(15);
     expect(oldMigrations).toHaveLength(12);expect(readdirSync('../supabase/migrations').filter(n=>n.endsWith('_device_connection_state.sql'))).toHaveLength(1);
     for(const file of oldMigrations)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${file.name}`)).digest('hex')).toBe(file.hash);
     expect((await pool.query("select has_table_privilege('authenticated','public.device_latest_state','INSERT,UPDATE,DELETE') allowed")).rows[0].allowed).toBe(false);
@@ -163,10 +163,11 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
     const data={...telemetry(),time_source:'unknown',time_quality:'unknown'};await publish('telemetry',data);await ack(data.message_id);
     expect((await reading(data.message_id)).measured_at_device).toBeNull();expect((await reading(data.message_id)).received_at).toBeInstanceOf(Date);
   });
-  it('no sequence filtering or advanced latest/session/trip updates in 3.1',async()=>{
+  it('old/backfill readings persist without trip/session assignment; reused sequence conflicts',async()=>{
     const first=await sendReading();const second={...first,message_id:randomUUID(),sequence_no:1,is_backfill:true};await publish('telemetry',second);await ack(second.message_id);
     expect(await reading(second.message_id)).toMatchObject({sequence_no:'1',is_backfill:true,trip_id:null,session_id:null});
-    const collision={...second,message_id:randomUUID()};await publish('telemetry',collision);await until(()=>logSeen('transaction_failed',collision.message_id));expect(countAck(collision.message_id)).toBe(0);
+    const collision={...second,message_id:randomUUID()};await publish('telemetry',collision);await until(()=>logSeen('sequence_conflict',collision.message_id));expect(countAck(collision.message_id)).toBe(0);
+    expect(await reading(collision.message_id)).toBeUndefined();
   });
   it('j: event dedup by event_id, kind=event, conflicting payload rejected',async()=>{
     const data={schema_version:1,device_code:'SIM-01',event_id:randomUUID(),type:'door_open',measured_at:'2026-11-29T00:00:00Z',payload:{door:true}};
@@ -220,11 +221,11 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
       values($1,$2,99,'2026-01-01',-21,55,now()) on conflict(device_id) do update set active_boot_id=$2,last_sequence_no=99,last_fresh_sample_at='2026-01-01',temperature_c=-21,humidity_pct=55`,[devices['SIM-01'].id,active]);
     const snapshot=async()=>(await pool.query('select active_boot_id,last_sequence_no,last_fresh_sample_at,temperature_c,humidity_pct from public.device_latest_state where device_id=$1',[devices['SIM-01'].id])).rows[0];
     const before=await snapshot();const count=receipts.length;const telemetryCount=await number('select count(*)::int n from public.telemetry_readings');
-    const status={schema_version:1,device_code:'SIM-01',boot_id:randomUUID(),connection_id:randomUUID(),state:'online'};
+    const status={schema_version:1,device_code:'SIM-01',boot_id:randomUUID(),connection_id:randomUUID(),connection_boot_id:randomUUID(),session_seq:1,state:'online'};
     const will=await device('SIM-01',{topic:'devices/SIM-01/status',payload:JSON.stringify({...status,state:'offline'}),qos:1,retain:true});
     await will.publishAsync('devices/SIM-01/status',JSON.stringify(status),{qos:1,retain:true});
     await until(async()=> (await pool.query('select connection_state from public.device_latest_state where device_id=$1',[devices['SIM-01'].id])).rows[0].connection_state==='online');
-    expect((await pool.query('select connection_id,connection_boot_id,last_received_at from public.device_latest_state where device_id=$1',[devices['SIM-01'].id])).rows[0]).toEqual({connection_id:status.connection_id,connection_boot_id:status.boot_id,last_received_at:expect.any(Date)});
+    expect((await pool.query('select connection_id,connection_boot_id,last_received_at from public.device_latest_state where device_id=$1',[devices['SIM-01'].id])).rows[0]).toEqual({connection_id:status.connection_id,connection_boot_id:status.connection_boot_id,last_received_at:expect.any(Date)});
     await close(will);clients.splice(clients.indexOf(will),1);
     await until(async()=> (await pool.query('select connection_state from public.device_latest_state where device_id=$1',[devices['SIM-01'].id])).rows[0].connection_state==='offline');
     expect(await snapshot()).toEqual(before);expect(await number('select count(*)::int n from public.telemetry_readings')).toBe(telemetryCount);expect(receipts).toHaveLength(count);
