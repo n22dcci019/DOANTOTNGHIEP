@@ -36,8 +36,8 @@
     "local:configure": "node scripts/configure-local.mjs",
     "check:local": "node scripts/check-local.mjs",
     "lint": "eslint apps libs test \"scripts/*.ts\"",
-    "test": "docker compose stop publisher && npm run db:reset && npm run test:core && npm run test:profiles && npm run test:shipments && npm run test:trips && npm run test:temperature-configs && npm run test:relay && npm run test:publisher && npm run test:seed && npm run test:mqtt",
-    "test:core": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --testPathIgnorePatterns=seed-bootstrap --testPathIgnorePatterns=mqtt-credentials --testPathIgnorePatterns=profiles-invitations --testPathIgnorePatterns=shipments-api --testPathIgnorePatterns=trips-api --testPathIgnorePatterns=temperature-configs --testPathIgnorePatterns=relay-commands --testPathIgnorePatterns=publisher",
+    "test": "docker compose stop publisher && npm run db:reset && npm run test:core && npm run test:profiles && npm run test:shipments && npm run test:trips && npm run test:temperature-configs && npm run test:relay && npm run test:alerts && npm run test:publisher && npm run test:seed && npm run test:mqtt",
+    "test:core": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --testPathIgnorePatterns=seed-bootstrap --testPathIgnorePatterns=mqtt-credentials --testPathIgnorePatterns=profiles-invitations --testPathIgnorePatterns=shipments-api --testPathIgnorePatterns=trips-api --testPathIgnorePatterns=temperature-configs --testPathIgnorePatterns=relay-commands --testPathIgnorePatterns=publisher --testPathIgnorePatterns=alerts-api",
     "test:profiles": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/profiles-invitations.integration.test.js",
     "test:shipments": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/shipments-api.integration.test.js",
     "test:trips": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/trips-api.integration.test.js",
@@ -45,7 +45,8 @@
     "test:relay": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/relay-commands.integration.test.js",
     "test:mqtt": "npm run device:provision && npm run svc:provision && npm run mqtt:sync && docker compose up -d mosquitto mosquitto-test && docker compose restart mosquitto && tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/mqtt-credentials.integration.test.js",
     "test:seed": "npm run db:reset && npm run db:seed && tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/seed-bootstrap.integration.test.js",
-    "test:publisher": "docker compose stop publisher && npm run db:reset && npm run db:seed && npm run device:provision && npm run svc:provision && npm run mqtt:sync && docker compose up -d mosquitto && docker compose restart mosquitto && tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/publisher.integration.test.js"
+    "test:publisher": "docker compose stop publisher && npm run db:reset && npm run db:seed && npm run device:provision && npm run svc:provision && npm run mqtt:sync && docker compose up -d mosquitto && docker compose restart mosquitto && tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/publisher.integration.test.js",
+    "test:alerts": "tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/alerts-api.integration.test.js"
   },
   "dependencies": {
     "@nestjs/common": "12.4.2",

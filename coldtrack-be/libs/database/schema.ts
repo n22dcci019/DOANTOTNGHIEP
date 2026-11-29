@@ -74,6 +74,7 @@ export interface Alerts {
   status: Generated<string>;
   trip_id: string;
   type: string;
+  version: Generated<number>;
 }
 
 export interface AuditLogs {

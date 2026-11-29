@@ -1,5 +1,52 @@
 # ColdTrack Backend
 
+## Bước 2.8 — Cảnh báo và thông báo
+
+Migration duy nhất của bước này: `20261129072704_alerts_version.sql` (migration
+thứ 12), thêm alerts.version integer NOT NULL DEFAULT 1 CHECK(version >= 1).
+Không trigger, không đổi 11 migration trước, quyền, ACL hoặc cấu hình Auth.
+
+| Endpoint | Phạm vi / body |
+|---|---|
+| GET /api/v1/alerts?status=open | Admin tất cả; driver theo trips.driver_id; customer theo chủ lô, như RLS hiện có. Status tùy chọn: open/acknowledged/resolved |
+| GET /api/v1/alerts/:id | Cùng phạm vi, kèm alert_events theo created_at/id tăng dần |
+| POST /api/v1/alerts/:id/acknowledge | Admin/driver được giao, alerts.acknowledge; body version |
+| POST /api/v1/alerts/:id/resolve | Chỉ admin, alerts.resolve; body version, resolution_note không rỗng/không toàn khoảng trắng |
+| GET /api/v1/notifications?limit=20&cursor=... | Chỉ user_id của người gọi, kể cả admin; trả items, next_cursor |
+| POST /api/v1/notifications/:id/read | Chỉ người nhận, notifications.mark_read; body rỗng |
+
+POST cần Idempotency-Key UUID và trả 200. Version bắt buộc là integer >= 1.
+Mutation cảnh báo theo đúng thứ tự trong transaction: khóa dòng alerts bằng
+SELECT FOR UPDATE → phạm vi/quyền → trạng thái → version → UPDATE cùng câu lệnh
+`version=version+1 WHERE id=... AND version=...` → alert_events → audit_logs.
+Open chỉ acknowledge một lần; admin resolve trực tiếp open hoặc acknowledged.
+Resolve open giữ acknowledged_at/by null; resolve sau acknowledge giữ nguyên
+thông tin xác nhận. Resolved là cuối. Ghi chú được trim trước khi lưu.
+
+Sai trạng thái trả 422 UNPROCESSABLE **trước** kiểm tra version, kể cả resolved
+với version cũ/mới. Version lệch khi trạng thái vẫn cho phép trả
+409 VERSION_CONFLICT/details.current_version. Hai resolve đồng thời cùng version
+trả đúng một 200, một 422; version chỉ tăng một lần, một event/audit resolved.
+Driver khác nhận 404 trước trạng thái/version. Customer acknowledge và driver
+resolve nhận 403 qua guard. Thiếu version/ghi chú, ghi chú toàn khoảng trắng,
+filter/cursor/limit sai trả 400 VALIDATION_FAILED. Ngoài phạm vi/không tồn tại 404.
+
+Thông báo sắp created_at DESC, id DESC; limit mặc định 20, hợp lệ 1..100. Cursor
+opaque base64url mang timestamp UTC đủ 6 chữ số microsecond và UUID, không phải
+offset. Giữ chính xác khi nhiều bản ghi trùng thời gian hoặc chỉ khác microsecond;
+next_cursor=null khi hết trang. Cursor không cấp quyền: mọi trang đều lọc user_id.
+Read dùng khóa dòng, giữ read_at ở lần đầu; gọi lại vẫn 200 và cùng read_at.
+Mỗi request mới ghi audit notifications.mark_read; replay cùng Idempotency-Key
+không chạy lại mutation/audit. Idempotency crash gap đã ghi ở bước 2.1 vẫn còn.
+
+API không tạo alerts hoặc thông báo, không có route tạo cảnh báo; chỉ thêm
+alert_events acknowledged/resolved cho chuyển trạng thái thành công. Engine sinh
+cảnh báo/phục hồi (3.4), email/push chưa có; realtime không đổi và chưa kiểm thử
+qua WebSocket. Integration test dùng PostgreSQL/Auth thật, alerts và opened events
+được chuẩn bị bằng SQL, không xem đó là bằng chứng engine đã hoạt động.
+`npm run test:alerts` chạy suite này trên DB local đã áp dụng 12 migration.
+Các suite cũ chỉ cập nhật số migration 11→12 theo thay đổi được duyệt.
+
 ## Bước 2.7 — Publisher và hạn lệnh
 
 Chạy process riêng bằng `docker compose up -d --build publisher`. Container dùng
