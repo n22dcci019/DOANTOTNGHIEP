@@ -936,3 +936,57 @@ Giới hạn: chưa triển khai luồng realtime 3.8, rollup hoặc đánh giá
 Chu kỳ lấy từ cờ mô phỏng là giả định cấu hình, không tự suy từ lưu lượng.
 Mẫu live đến muộn hơn timeline đã xử lý không làm lùi bộ đếm; phân tích lịch
 sử backfill thuộc bước sau. Ingest.last_fresh_sample_at giữ nguyên quy tắc 3.2.
+
+## Bước 3.5 — Rollup phút
+
+Worker chạy rollup ngay khi khởi động và mỗi 60 giây. Chỉ xử lý chuyến
+in_transit/completed và các phút đã kết thúc: minute_utc + 60 giây không vượt
+quá đầu phút hiện tại theo now() của transaction. Chuyến dùng departed_at và
+completed_at; in_transit chỉ tính đến đầu phút hiện tại. Không có migration,
+index, API đọc rollup riêng, retention hay đánh giá chuyến mới ở bước này.
+
+Mọi MỐC thời gian được floor xuống giây nguyên trước khi so sánh hoặc tính
+khoảng: đầu/cuối phút, đầu/cuối chuyến, issued_at của cấu hình, giờ đo và giờ
+mẫu kế tiếp. Sai số floor tối đa một giây mỗi mốc. Từ các mốc này, window là
+phần phút thuộc chuyến/cấu hình, covered là độ dài hợp khoảng phủ, missing là
+window - covered; luôn covered + missing = window. Test bắt buộc kiểm tra
+cửa sổ thô 20,7 giây, phủ thô 15,4 giây thành 20 / 15 / 5.
+
+Mẫu nguồn phủ [t,min(t+P,t_next,ended_at)), P=15 giây thật/30 giây mô phỏng.
+t_next thuộc cùng device/boot, kể cả mẫu kế tiếp lỗi hoặc backfill. Khoảng
+phủ được cắt theo phút/chuyến/cấu hình; các khoảng chồng nhau được hợp trước
+khi cộng. Truy vấn có lookback 30 giây để lấy phần phủ từ trước cửa sổ.
+Không dùng received_at thay measured_at_device; mẫu không có giờ đo không
+được đưa vào phút nào.
+
+sample_count chỉ đếm mẫu có giờ đo rơi trong cửa sổ. Mẫu hợp lệ cho nhiệt/ẩm
+có time_quality good, không backfill và sensor_status.temp là chuỗi ok
+(không phân biệt hoa thường). Chỉ các mẫu này đóng góp valid_sample_count,
+min/max/avg nhiệt và avg ẩm. Mẫu không hợp lệ vẫn tăng sample_count.
+Backfill làm phút được tính lại từ tập mẫu hiện có, không cộng dồn, nhưng
+không được nâng thành mẫu hợp lệ. Mẫu lỗi kế tiếp có thể cắt ngắn khoảng phủ
+của mẫu cũ. Cửa dùng điều kiện chất lượng riêng với sensor_status.door=ok,
+không backfill và door_open=true.
+
+sample_count=0 không đồng nghĩa covered=0: mẫu :55, P=15 phủ 5 giây ở phút
+đầu và 10 giây ở phút sau, dù phút sau chưa có mẫu. Nhiệt/ẩm vẫn null nếu
+không có mẫu hợp lệ rơi trong phút sau. Mẫu kế tiếp lỗi lúc :20 không kéo dài
+phần phủ từ :55; nếu mẫu lúc :20 hợp lệ thì nó đóng góp khoảng phủ riêng.
+
+Cấu hình lấy theo đúng thiết bị/chuyến, status approved/sent/applied và
+issued_at không sau mốc xét, ưu tiên config_version_no lớn nhất. Mốc đổi
+cấu hình chia cửa sổ: đổi ở giây 20 tạo window 20 và 40, các mẫu được đếm
+vào cấu hình tại giờ đo của chúng. Không có cấu hình dùng key null.
+
+Mỗi chuyến được tính bằng một statement snapshot và upsert theo unique
+NULLS NOT DISTINCT. Các khóa rollup cũ không còn thuộc kết quả (ví dụ null
+được thay bằng cấu hình đến muộn) được dọn cùng transaction. Chỉ dọn dữ liệu
+rollup dẫn xuất; tuyệt đối không ghi/xóa telemetry_readings. Khóa KEY SHARE
+trên chuyến tương thích với alert engine; advisory lock riêng tuần tự hóa
+hai rollup worker. Không sửa alert engine, ingest/latest/phân đoạn hay API.
+
+Chạy npm.cmd run test:rollup để reset đủ 16 migration, seed/provision,
+restart broker và chạy worker thật. Suite có C1-C4, 20 lần chạy cùng alert
+engine, kiểm tra checksum nội dung telemetry trước/sau, idempotence, khóa
+config null và nhịp quét 60 giây thật. Giới hạn: chưa retention, chưa có API
+đọc rollup riêng, chưa đánh giá chuyến; chu kỳ lấy từ is_simulated.
