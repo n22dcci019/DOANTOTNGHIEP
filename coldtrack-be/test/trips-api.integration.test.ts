@@ -138,8 +138,8 @@ describe('trips API 2.4 (real PostgreSQL, Auth and private Storage; SQL telemetr
     const result = await response.json() as Proof; objects.add(result.photo_path); return result;
   }
 
-  it('a: uses all 16 migrations and private delivery-proofs bucket', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(16);
+  it('a: uses all 17 migrations and private delivery-proofs bucket', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(17);
     expect((await db.query("select public from storage.buckets where id='delivery-proofs'")).rows[0].public).toBe(false);
   });
   it('b: assigned driver departs with fresh telemetry; both rows and versions change', async () => {

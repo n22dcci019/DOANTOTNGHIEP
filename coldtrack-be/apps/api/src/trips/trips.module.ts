@@ -22,6 +22,10 @@ class TripsController {
   complete(@Req() req: ApiRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: TripVersionDto) {
     return this.trips.complete(req.principal!, id, body);
   }
+  @Post(':id/evaluate') @HttpCode(200) @RequirePermission('trips.evaluate') @Idempotent()
+  evaluate(@Req() req: ApiRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: TripVersionDto) {
+    return this.trips.evaluate(req.principal!, id, body);
+  }
   @Patch(':id/notes') @RequirePermission('trips.update_notes') @Idempotent()
   notes(@Req() req: ApiRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: TripNotesDto) {
     return this.trips.notes(req.principal!, id, body);

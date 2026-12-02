@@ -112,8 +112,8 @@ describe('temperature configs 2.5 (real PostgreSQL/Auth; no command publishing)'
       config_version_no=excluded.config_version_no,updated_at=excluded.updated_at`, [f.device, number, age]);
   }
 
-  it('a: all 16 migrations are applied', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(16);
+  it('a: all 17 migrations are applied', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(17);
   });
   it('b,c: first config, wire command, pending outbox and audits are committed together', async () => {
     const f = await fixture(); const config = await create(f);

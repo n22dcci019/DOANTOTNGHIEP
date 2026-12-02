@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { sql, type Transaction } from 'kysely';
+import { CompiledQuery, sql, type Transaction } from 'kysely';
+import { evaluateLockedTrip } from '../../../../libs/trip-evaluation.js';
 import { randomUUID } from 'node:crypto';
 import { asService } from '../../../../libs/api/auth.js';
 import { ApiError, assertVersion, type ApiRequest } from '../../../../libs/api/errors.js';
@@ -103,6 +104,17 @@ export class TripsService {
       await this.audit(tx, 'trips.depart', 'trips', id, principal.userId, { version: updated.version, status: 'in_transit' });
       await this.audit(tx, 'shipments.depart', 'shipments', shipment.id, principal.userId, { trip_id: id, version: shipment.version + 1, status: 'in_transit' });
       return updated;
+    });
+  }
+
+  async evaluate(principal: Principal, id: string, body: TripVersionDto) {
+    if (principal.roleCode !== 'admin') throw new ApiError('FORBIDDEN');
+    return asService(this.db, async tx => {
+      const trip = await tx.selectFrom('trips').selectAll().where('id', '=', id).forNoKeyUpdate().executeTakeFirst();
+      if (!trip) throw new ApiError('NOT_FOUND');
+      if (trip.status !== 'completed') throw new ApiError('UNPROCESSABLE');
+      assertVersion(trip, body.version);
+      return evaluateLockedTrip((text, values) => tx.executeQuery(CompiledQuery.raw(text, values)), id, trip.result, principal.userId);
     });
   }
 

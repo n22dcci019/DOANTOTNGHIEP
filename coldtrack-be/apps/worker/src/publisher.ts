@@ -69,7 +69,9 @@ export class Publisher {
     if (!command) { await this.published(db, event, 'skip: missing command'); return; }
     // Same device-first order as the API. The outbox lock stays held across the
     // separate durable attempt transaction, so another process skips this event.
-    await db.query('select id from public.devices where id=$1 for update', [command.device_id]);
+    // Exclude concurrent API device mutations without blocking the KEY SHARE
+    // locks acquired by alert-state foreign keys across multiple devices.
+    await db.query('select id from public.devices where id=$1 for no key update', [command.device_id]);
     const reserve = await this.pool.connect();
     let attempt: number; let next: Date | undefined; let newlyReserved = false;
     try {

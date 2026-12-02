@@ -109,8 +109,8 @@ describe('profiles and invitations 2.2 (real PostgreSQL and Supabase Auth)', () 
     const password = `Test-${randomUUID()}!`; passwords.push(password); return { token, full_name: name, password };
   }
 
-  it('a: all 16 migrations applied; version and invitation constraints exist', async () => {
-    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(16);
+  it('a: all 17 migrations applied; version and invitation constraints exist', async () => {
+    expect((await db.query('select count(*)::int as n from supabase_migrations.schema_migrations')).rows[0].n).toBe(17);
     expect((await db.query("select relrowsecurity from pg_class where oid='public.account_invitations'::regclass")).rows[0].relrowsecurity).toBe(true);
     expect((await db.query("select indexdef from pg_indexes where indexname='profiles_email_lower_unique'")).rowCount).toBe(1);
   });

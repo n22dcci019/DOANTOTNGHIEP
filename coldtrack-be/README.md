@@ -985,8 +985,52 @@ rollup dẫn xuất; tuyệt đối không ghi/xóa telemetry_readings. Khóa KE
 trên chuyến tương thích với alert engine; advisory lock riêng tuần tự hóa
 hai rollup worker. Không sửa alert engine, ingest/latest/phân đoạn hay API.
 
-Chạy npm.cmd run test:rollup để reset đủ 16 migration, seed/provision,
+Chạy npm.cmd run test:rollup để reset đủ 17 migration, seed/provision,
 restart broker và chạy worker thật. Suite có C1-C4, 20 lần chạy cùng alert
 engine, kiểm tra checksum nội dung telemetry trước/sau, idempotence, khóa
 config null và nhịp quét 60 giây thật. Giới hạn: chưa retention, chưa có API
-đọc rollup riêng, chưa đánh giá chuyến; chu kỳ lấy từ is_simulated.
+đọc rollup riêng; chu kỳ lấy từ is_simulated.
+
+### Đánh giá chuyến (3.6)
+
+Worker đánh giá ngay khi khởi động và mỗi 60 giây, chỉ lấy chuyến completed
+có result null/pending_evaluation. Admin gọi POST /api/v1/trips/:id/evaluate
+với quyền trips.evaluate, Idempotency-Key và body {"version": trips.version}.
+Driver/customer bị từ chối. Migration 17 là ngoại lệ đã duyệt của bước 3.6,
+chỉ thêm quyền này cho admin; không thay quyền driver/customer.
+
+Worker và API dùng chung libs/trip-evaluation.ts. Khóa NO KEY UPDATE trên
+chuyến tuần tự hóa đánh giá; result, evaluation_version, evaluation_details
+và audit cùng transaction. Mỗi lần đánh giá tăng evaluation_version, không
+tăng trips.version. Worker không tự đánh giá lại kết quả pass/fail cuối;
+admin có thể đánh giá lại. Fail được giữ vĩnh viễn, pass có thể thành fail.
+
+Pool của process worker có 5 kết nối: bốn job và transaction ghi attempt
+riêng của publisher. Publisher khóa device bằng NO KEY UPDATE để vẫn chặn
+cập nhật API nhưng không chặn KEY SHARE do khóa ngoại của alert engine;
+tránh deadlock khi hai job đi qua nhiều thiết bị theo thứ tự khác nhau.
+
+Ưu tiên: cảnh báo temp_high/temp_low/door_open bất kỳ trạng thái nào → fail;
+không rollup hoặc không mẫu hợp lệ → insufficient_data; sau đó xét gap >300,
+coverage <95%, thiếu mẫu cuối 60 giây, rồi mới pass. config_present chỉ là
+cờ có cấu hình approved/sent/applied của chuyến, không chặn pass.
+
+Coverage lấy tổng covered_seconds từ mọi dòng rollup của chuyến. Thời lượng
+là floor(completed_at) − floor(departed_at), cùng quy tắc 3.5; sai số floor
+tối đa một giây mỗi mốc. Gap gồm đầu chuyến đến mẫu đầu, giữa các mẫu và mẫu
+cuối đến cuối chuyến, không trừ P; các mốc được floor trước phép trừ.
+Mẫu xét gap/cuối cần time_quality good, measured_at_device trong [departed_at,
+completed_at), đúng device/trip; bao gồm backfill đã gán chuyến, không thêm
+điều kiện sensor_status cho phép kiểm tra thời gian này.
+
+Backfill có thể bổ sung bằng chứng gap/mẫu cuối để pending thành pass;
+coverage vẫn theo rollup 3.5 (không nâng backfill thành mẫu live hợp lệ).
+evaluation_details lưu cả covered_seconds/window_seconds và các tên bổ sung
+covered_total/duration_seconds, cùng coverage_percent, largest_gap_seconds,
+has_final_fresh_sample, config_present, alert_types_considered và reason.
+
+Chạy npm.cmd run test:trip-evaluation với PostgreSQL/Auth/API/worker thật;
+fixture SQL là dữ liệu mô phỏng, không phải bằng chứng thiết bị thật. Test
+bao gồm quyền, idempotence migration/API, 20 lượt đồng thời và chu kỳ 60 giây.
+Giới hạn: ngưỡng 95%/300 giây là lựa chọn đồ án; chưa có API đọc đánh giá riêng,
+chưa realtime; không phân tích backfill để tự tạo cảnh báo lịch sử ở bước này.
