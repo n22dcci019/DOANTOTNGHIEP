@@ -3,3 +3,13 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+supabase/.temp/
+supabase/.branches/
+coldtrack-web/artifacts/
+graphify-out/cache/
