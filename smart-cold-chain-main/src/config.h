@@ -7,8 +7,8 @@
 // 0 = WiFi (dev/demo)   1 = 4G qua module SIM7600 (TinyGSM)
 #define NET_MODE 0
 
-#define WIFI_SSID "COFFEE GARDEN"
-#define WIFI_PASS "0907305307"
+#define WIFI_SSID "PMUC"
+#define WIFI_PASS "PMUCPMUC"
 
 #define APN "v-internet"          // Viettel: v-internet | Vinaphone: m3-world | Mobifone: m-wap
 
@@ -65,5 +65,5 @@
 
 #define PIN_SD_CS     5
 #define PIN_SD_SCK    18
-#define PIN_SD_MISO   19
-#define PIN_SD_MOSI   23
+#define PIN_SD_MISO   23
+#define PIN_SD_MOSI   19

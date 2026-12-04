@@ -62,6 +62,7 @@ bool sdOk = false;
 bool hasBacklog = false;
 uint32_t flushPos = 0;
 volatile bool callRequest = false;
+volatile bool dumpRequest = false;
 
 QueueHandle_t readQ, alertQ;
 String tTelemetry, tStatus, tAlert, tCmd, tCfg, tAck;
@@ -126,16 +127,18 @@ size_t buildJson(const Reading& r, bool buffered, char* out, size_t cap) {
 
 // ---------------------------------------------------------------- SD buffer
 void bufferToSD(const Reading& r) {
-  if (!sdOk) return;
+  if (!sdOk) { Serial.println("[SD] not available, data lost"); return; }
   File f = SD.open(BUF_FILE, FILE_APPEND);
-  if (!f) return;
-  if (f.size() > MAX_BUF_BYTES) { f.close(); return; }
+  if (!f) { Serial.println("[SD] open failed"); return; }
+  if (f.size() > MAX_BUF_BYTES) { f.close(); Serial.println("[SD] buffer full"); return; }
   char line[320];
   size_t n = buildJson(r, true, line, sizeof(line));
   f.write((const uint8_t*)line, n);
   f.write('\n');
+  uint32_t sz = f.size();
   f.close();
   hasBacklog = true;
+  Serial.printf("[SD] buffered, file=%u bytes\n", (unsigned)sz);
 }
 
 // Đồng bộ lại theo lô nhỏ để không chặn mqtt.loop() (giữ keepalive)
@@ -292,6 +295,16 @@ void doAlertCall() {
 }
 #endif
 
+void dumpSD() {
+  if (!sdOk) { Serial.println("[SD] not available"); return; }
+  File f = SD.open(BUF_FILE, FILE_READ);
+  if (!f) { Serial.println("[SD] no buffer file"); return; }
+  Serial.printf("[SD] --- %u bytes ---\n", (unsigned)f.size());
+  while (f.available()) Serial.write(f.read());
+  f.close();
+  Serial.println("[SD] --- end ---");
+}
+
 void netTask(void*) {
   for (;;) {
     bool up = ensureNetwork();
@@ -313,6 +326,7 @@ void netTask(void*) {
 #if NET_MODE == 1
     if (callRequest) { callRequest = false; doAlertCall(); }
 #endif
+    if (dumpRequest) { dumpRequest = false; dumpSD(); }
     vTaskDelay(1);
   }
 }
@@ -394,6 +408,9 @@ bool readDoorOpen() {
   if (med > DOOR_OPEN_CM + 2) state = true;
   else if (med < DOOR_OPEN_CM - 2) state = false;
   return state;
+    
+  Serial.printf("[DOOR] %.1f cm -> %s\n", med, state ? "OPEN" : "CLOSED");
+  return state;
 }
 
 void sampleAndQueue(uint32_t now) {
@@ -465,6 +482,8 @@ void setup() {
 
 void loop() {
   while (SerialGPS.available()) gps.encode(SerialGPS.read());
+
+  if (Serial.available() && Serial.read() == 'd') dumpRequest = true;
 
   uint32_t now = millis();
   static uint32_t lastTimeSync = 0;
