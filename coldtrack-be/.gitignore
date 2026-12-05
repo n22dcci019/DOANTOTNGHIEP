@@ -13,6 +13,7 @@ infra/mosquitto/certs/
 infra/mosquitto/secrets/
 infra/mosquitto/device.env
 /secrets/
+/simulator-data/
 /infra/mosquitto/config/passwd
 /infra/mosquitto/config/acl
 /infra/mosquitto/config/.*.tmp

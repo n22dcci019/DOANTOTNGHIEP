@@ -1,0 +1,46 @@
+{
+  "id": "K6",
+  "seed": 3706,
+  "description": "Two accepted 600s exhaust issued budget",
+  "actions": [
+    {
+      "at": 0,
+      "sample": true,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "first"
+      }
+    },
+    {
+      "at": 0,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "second"
+      }
+    },
+    {
+      "at": 0,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "third"
+      }
+    },
+    {
+      "at": 600000,
+      "sample": true,
+      "expect": {
+        "mode": "auto"
+      }
+    }
+  ],
+  "expectations": [
+    "First two commands applied, total budget 1200",
+    "Third API call 409 CONFLICT, details.remaining_seconds=0; no third delivery; no extra deadline"
+  ]
+}

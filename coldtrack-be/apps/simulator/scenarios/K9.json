@@ -1,0 +1,51 @@
+{
+  "id": "K9",
+  "seed": 3709,
+  "description": "Guard rejection and duplicate commands",
+  "actions": [
+    {
+      "at": 0,
+      "observe": {
+        "temperature": -17
+      }
+    },
+    {
+      "at": 45000,
+      "sample": true,
+      "expect": {
+        "relay": "on"
+      }
+    },
+    {
+      "at": 46000,
+      "observe": {
+        "temperature": -20
+      },
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "early"
+      },
+      "expect": {
+        "relay": "on"
+      }
+    },
+    {
+      "at": 91000,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "early"
+      },
+      "expect": {
+        "relay": "on"
+      }
+    }
+  ],
+  "expectations": [
+    "Early command rejected min_switch_interval retry_after_seconds=44",
+    "Duplicate returns identical ACK even after guard; never executes"
+  ]
+}

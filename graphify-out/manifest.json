@@ -756,9 +756,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/compose.yaml": {
-    "mtime": 1795767953.5844653,
-    "seen": 1795768687.875828,
-    "ast_hash": "03c90a94d12778b27566e53d6655cb8f",
+    "mtime": 1796195172.3163128,
+    "seen": 1796196281.7999852,
+    "ast_hash": "1f2543891e39237d90d03e5db5546266",
     "semantic_hash": ""
   },
   "coldtrack-be/libs/platform/bootstrap.ts": {
@@ -780,9 +780,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/package.json": {
-    "mtime": 1796051790.9313562,
-    "seen": 1796052208.908531,
-    "ast_hash": "38e02cfcd47001860842215f09280537",
+    "mtime": 1796275608.8892243,
+    "seen": 1796275780.7109246,
+    "ast_hash": "e602cb9127aa0e98aa0dad2220d39011",
     "semantic_hash": ""
   },
   "coldtrack-be/scripts/configure-local.mjs": {
@@ -816,9 +816,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/README.md": {
-    "mtime": 1796054220.1014414,
-    "seen": 1796054266.2221587,
-    "ast_hash": "d715b592f496036db143c1a40433d82a",
+    "mtime": 1796195972.061102,
+    "seen": 1796196281.937033,
+    "ast_hash": "cecebca0214cdaa0b0c0f1191fb06450",
     "semantic_hash": ""
   },
   "docs/BE-SYSTEM-DESIGN.md": {
@@ -924,9 +924,9 @@
     "semantic_hash": ""
   },
   "BE-0-thiet-ke-backend-coldtrack.md": {
-    "mtime": 1795682646.6132681,
-    "seen": 1795682885.9137537,
-    "ast_hash": "3f97faf15b79eff5590d48e13a9d2c2e",
+    "mtime": 1796200055.4170318,
+    "seen": 1796200120.5280979,
+    "ast_hash": "5b98a1279d4538582fe87380da35969f",
     "semantic_hash": ""
   },
   "BE-1-BE-3-implementation-plan-v0.3.md": {
@@ -1020,15 +1020,15 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/views-storage-realtime.integration.test.ts": {
-    "mtime": 1795681406.2455678,
-    "seen": 1795681444.4154797,
-    "ast_hash": "96d874431b4cb36855617a7aa65ef7ec",
+    "mtime": 1796275613.2208343,
+    "seen": 1796275780.7192643,
+    "ast_hash": "c2b9b50d07505fc0d8e3127d26274cd0",
     "semantic_hash": ""
   },
   "coldtrack-be/libs/database/schema.ts": {
-    "mtime": 1795965601.826168,
-    "seen": 1795965909.1823297,
-    "ast_hash": "7374a25444eb240542b2b64e10c1a8e8",
+    "mtime": 1796275331.285154,
+    "seen": 1796275780.70854,
+    "ast_hash": "28775398fb2dcdf89b45616245689e22",
     "semantic_hash": ""
   },
   "coldtrack-be/scripts/seed-demo.ts": {
@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/profiles-invitations.integration.test.ts": {
-    "mtime": 1796051735.7527993,
-    "seen": 1796052208.914632,
-    "ast_hash": "dc5e6bec48e4fa1baa0d9af5ba6b21e7",
+    "mtime": 1796275608.8632245,
+    "seen": 1796275780.7176046,
+    "ast_hash": "ca99decc682ed034af531225e3f52142",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/api/src/shipments/shipments.dto.ts": {
@@ -1158,9 +1158,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/shipments-api.integration.test.ts": {
-    "mtime": 1796051735.7548258,
-    "seen": 1796052208.915267,
-    "ast_hash": "47b9c2784bf93f0fcc2c1f53f0dd6a8f",
+    "mtime": 1796275608.864223,
+    "seen": 1796275780.7183292,
+    "ast_hash": "bda1134e9999c10239b19a7176bdad52",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/api/src/trips/trips.dto.ts": {
@@ -1182,9 +1182,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/trips-api.integration.test.ts": {
-    "mtime": 1796051735.7548258,
-    "seen": 1796052208.9345157,
-    "ast_hash": "03aa4cf3cb8fab60c79cfecdf3962ef6",
+    "mtime": 1796275608.866224,
+    "seen": 1796275780.7192612,
+    "ast_hash": "37a97e6fa782ad6c681cc87800ff870f",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/api/src/temperature-configs/temperature-configs.dto.ts": {
@@ -1206,9 +1206,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/temperature-configs.integration.test.ts": {
-    "mtime": 1796051735.7624013,
-    "seen": 1796052208.9162486,
-    "ast_hash": "31d4bab7b501fdaab68859a6130f2041",
+    "mtime": 1796275608.8672242,
+    "seen": 1796275780.7192497,
+    "ast_hash": "703beff660ce118b2924e35bc00c12e3",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/api/src/relay-commands/relay-commands.dto.ts": {
@@ -1230,9 +1230,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/relay-commands.integration.test.ts": {
-    "mtime": 1796051735.7675176,
-    "seen": 1796052208.9146469,
-    "ast_hash": "a1b1dc035513d3b417418e5ed43715b6",
+    "mtime": 1796275608.868225,
+    "seen": 1796275780.7176352,
+    "ast_hash": "4b8d5fcfd807843228ab984da3def70c",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/worker/src/publisher.ts": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/publisher.integration.test.ts": {
-    "mtime": 1796051735.7737958,
-    "seen": 1796052208.9146402,
-    "ast_hash": "4a37adbdb05f69ceff7a4981c12b472b",
+    "mtime": 1796275608.8722243,
+    "seen": 1796275780.7176132,
+    "ast_hash": "792d9735705e6123d4c626e3b693960a",
     "semantic_hash": ""
   },
   ".vscode/settings.json": {
@@ -1272,39 +1272,39 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/alerts-api.integration.test.ts": {
-    "mtime": 1796051844.6222148,
-    "seen": 1796052208.9125247,
-    "ast_hash": "55677e7715f39728de87f38a6b14a15f",
+    "mtime": 1796275608.8762274,
+    "seen": 1796275780.713394,
+    "ast_hash": "b3a1dc9b8fb395fbe995d708bae7a1c7",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/.vscode/extensions.json": {
-    "mtime": 1795886944.0,
-    "seen": 1795937816.791147,
+    "mtime": 1796208344.0,
+    "seen": 1796275780.7534657,
     "ast_hash": "271e65ec0f2fcc8a13ad8bda72704cff",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/docker compose.yml": {
-    "mtime": 1795886944.0,
-    "seen": 1795937816.7911558,
+    "mtime": 1796208344.0,
+    "seen": 1796275780.7534738,
     "ast_hash": "700ea9a0bbf2166b894bdd1033dc1250",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/src/config.h": {
-    "mtime": 1795886944.0,
-    "seen": 1795937816.791163,
-    "ast_hash": "b36010db79d69e2841a87de1eb823db3",
+    "mtime": 1796208344.0,
+    "seen": 1796275780.7534804,
+    "ast_hash": "e12eff92c51a47626d921d443999c0ce",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/src/main.cpp": {
-    "mtime": 1795886944.0,
-    "seen": 1795937816.7911704,
-    "ast_hash": "1161632b81414012f222b0debc4adca7",
+    "mtime": 1796208344.0,
+    "seen": 1796275780.753487,
+    "ast_hash": "5aa78a09fd20968525d9f39e1adca682",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/readme.md": {
-    "mtime": 1795886944.0,
-    "seen": 1795937816.7981014,
-    "ast_hash": "fd4677ec9dd3e9994e193daed1645ac9",
+    "mtime": 1796208344.0,
+    "seen": 1796275780.7639635,
+    "ast_hash": "0d3db0247cc65a6cf75027117a383031",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/ingest/src/ingest.ts": {
@@ -1326,21 +1326,21 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/ingest.integration.test.ts": {
-    "mtime": 1796051735.78856,
-    "seen": 1796052208.9142947,
-    "ast_hash": "c6a620763931d1fb4bd889270ccfd435",
+    "mtime": 1796275608.8772235,
+    "seen": 1796275780.7172077,
+    "ast_hash": "dc86798e0002724a68888484fd90e09b",
     "semantic_hash": ""
   },
   "coldtrack-be/test/latest-state.integration.test.ts": {
-    "mtime": 1796051735.7901793,
-    "seen": 1796052208.9143028,
-    "ast_hash": "46e45b2579e689c44fbb178bc0b07c70",
+    "mtime": 1796275608.8792262,
+    "seen": 1796275780.7172153,
+    "ast_hash": "d2e6bc36b3456c6d46365d03ec4333d4",
     "semantic_hash": ""
   },
   "coldtrack-be/test/trip-segments.integration.test.ts": {
-    "mtime": 1796051735.7918103,
-    "seen": 1796052208.934495,
-    "ast_hash": "0b59a8fc947aa59934abf0aabbaf1706",
+    "mtime": 1796275608.8802247,
+    "seen": 1796275780.719258,
+    "ast_hash": "bce4b01dcdd15ea31eb246394a06dcf2",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/worker/src/alert-engine.ts": {
@@ -1350,9 +1350,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/alert-engine.integration.test.ts": {
-    "mtime": 1796051735.7986693,
-    "seen": 1796052208.9125166,
-    "ast_hash": "eff5d49e3a74d08c3a1b66dceb6ca0fe",
+    "mtime": 1796275608.882226,
+    "seen": 1796275780.7133863,
+    "ast_hash": "7728c0a5ec01bcd55e884e32af2df9a8",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/worker/src/rollup.ts": {
@@ -1362,9 +1362,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/rollup.integration.test.ts": {
-    "mtime": 1796051845.9298112,
-    "seen": 1796052208.9149575,
-    "ast_hash": "d8ee63cb179f7b499f406c8fac9396bd",
+    "mtime": 1796275608.8832228,
+    "seen": 1796275780.7179904,
+    "ast_hash": "73578db5dff50c8cdc9e332fd7f5170d",
     "semantic_hash": ""
   },
   "coldtrack-be/apps/worker/src/trip-evaluation.ts": {
@@ -1386,9 +1386,141 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/trip-evaluation.integration.test.ts": {
-    "mtime": 1796051982.9170673,
-    "seen": 1796052208.9162564,
-    "ast_hash": "e7f83d3ae55c19e93ed1c925dae5bf06",
+    "mtime": 1796275608.8852267,
+    "seen": 1796275780.719254,
+    "ast_hash": "46b65b2d8d22461cec6ffca747c1e418",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K1.json": {
+    "mtime": 1796195432.3528666,
+    "seen": 1796196281.7959423,
+    "ast_hash": "a74bfc6a407e974529c88113b5201b1f",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K10.json": {
+    "mtime": 1796195432.3708687,
+    "seen": 1796196281.7959523,
+    "ast_hash": "70bbe767a90924f695c048b92bf83f29",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K2.json": {
+    "mtime": 1796195432.3538659,
+    "seen": 1796196281.79596,
+    "ast_hash": "c4d3603f9f8b8c2bb72f16e1e9b83c1d",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K3.json": {
+    "mtime": 1796195432.3538659,
+    "seen": 1796196281.7959664,
+    "ast_hash": "20237514e3acb1a86a863015bb500d07",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K4.json": {
+    "mtime": 1796195432.3548641,
+    "seen": 1796196281.795973,
+    "ast_hash": "dca5e210ce6e2192ea329d85af72ce41",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K5.json": {
+    "mtime": 1796200044.5313487,
+    "seen": 1796200120.4406407,
+    "ast_hash": "9d75b1f3d6841690030644cd308c3637",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K6.json": {
+    "mtime": 1796200044.5313487,
+    "seen": 1796200120.4406493,
+    "ast_hash": "c168513ce6f50bdbe69517af80164a43",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K7.json": {
+    "mtime": 1796195432.357868,
+    "seen": 1796196281.796023,
+    "ast_hash": "6cf6275bee0239e85bede5ace69d040e",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K8.json": {
+    "mtime": 1796195432.3648758,
+    "seen": 1796196281.7960305,
+    "ast_hash": "a9198895dff70a64f56e036e14c8dbce",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/scenarios/K9.json": {
+    "mtime": 1796195432.3668656,
+    "seen": 1796196281.7960377,
+    "ast_hash": "471e435a74b9b600c73cd5e3554d4d4c",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/clock.ts": {
+    "mtime": 1796194995.8601494,
+    "seen": 1796196281.7960439,
+    "ast_hash": "7040b3f10b97bda467143423378871ca",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/firmware-behavior.ts": {
+    "mtime": 1796196038.8417232,
+    "seen": 1796196281.79605,
+    "ast_hash": "e24ba5a9df127c6f0cd4f8c961138cb3",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/journal.ts": {
+    "mtime": 1796194997.6782396,
+    "seen": 1796196281.7960613,
+    "ast_hash": "4f4e195233aba57b912e6417c2f42683",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/main.ts": {
+    "mtime": 1796195229.8489783,
+    "seen": 1796196281.7960687,
+    "ast_hash": "156cbb7b95991188b1576b8b98eedd1d",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/mqtt-client.ts": {
+    "mtime": 1796196307.0242286,
+    "seen": 1796196652.8244154,
+    "ast_hash": "3bf2a8fc7019770c18a87d8a0d55b566",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/scenario-runner.ts": {
+    "mtime": 1796195413.3100615,
+    "seen": 1796196281.796082,
+    "ast_hash": "e3866076d98386447c82179d7f78a1e4",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/apps/simulator/src/session-store.ts": {
+    "mtime": 1796194996.7126064,
+    "seen": 1796196281.796088,
+    "ast_hash": "cf5cca0b723f14fded04482510b56086",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/test/simulator.integration.test.ts": {
+    "mtime": 1796275608.8852267,
+    "seen": 1796275780.718646,
+    "ast_hash": "2190d24f41189b12b0c17238afc829bb",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/test/simulator.test.ts": {
+    "mtime": 1796196223.929486,
+    "seen": 1796196281.835445,
+    "ast_hash": "959a4891266de49b4970c8af20f89c8f",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/libs/realtime/signal.ts": {
+    "mtime": 1796275079.0923426,
+    "seen": 1796275780.710605,
+    "ast_hash": "5b56ce425a68a1f0450d7873e8f9e421",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/test/realtime-signal.test.ts": {
+    "mtime": 1796275615.744331,
+    "seen": 1796275780.7176208,
+    "ast_hash": "182d39a880f77d53cf417eecca94e043",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/test/realtime.integration.test.ts": {
+    "mtime": 1796275550.2450159,
+    "seen": 1796275780.717628,
+    "ast_hash": "b7ec459399f281c390d569d48a536822",
     "semantic_hash": ""
   },
   "coldtrack-be/package-lock.json": {

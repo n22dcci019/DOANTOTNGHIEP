@@ -1,0 +1,40 @@
+{
+  "id": "K3",
+  "seed": 3703,
+  "description": "Manual deadline and duplicate ID",
+  "actions": [
+    {
+      "at": 0,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "off"
+      },
+      "sample": true
+    },
+    {
+      "at": 599000,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "off"
+      },
+      "expect": {
+        "mode": "manual"
+      }
+    },
+    {
+      "at": 600000,
+      "sample": true,
+      "expect": {
+        "mode": "auto"
+      }
+    }
+  ],
+  "expectations": [
+    "Duplicate command returns same ACK; no extension",
+    "Manual ends at monotonic 600s"
+  ]
+}

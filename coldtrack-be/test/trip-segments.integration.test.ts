@@ -80,7 +80,7 @@ describe('trip segments 3.3: real PostgreSQL, Auth and Mosquitto TLS',()=>{
     await until(()=>logs.some(r=>r.event==='ingest_ready'));
   },60000);
   afterAll(async()=>{if(child&&child.exitCode===null)await new Promise<void>(r=>{child.once('exit',()=>r());child.kill();});await Promise.all(Object.values(peers).map(p=>p.endAsync()));await app?.close();Logger.overrideLogger(new Logger());await pool.end();});
-  it('a: exactly 17 migrations; no new migration',async()=>{expect(hashes).toHaveLength(17);expect((await sql('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(17);});
+  it('a: exactly 18 migrations; no new migration',async()=>{expect(hashes).toHaveLength(18);expect((await sql('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(18);});
   it('b: depart creates one segment for active boot with exact departed_at and start monotonic',async()=>{
     await online();const latest=await reading();expect((await sql('select 1 from public.device_sessions where device_id=$1',[devices['SIM-01'].id])).rowCount).toBe(0);
     first=await fixture();await depart(first);firstStart=await boundary(first,'started_at');
@@ -173,5 +173,5 @@ describe('trip segments 3.3: real PostgreSQL, Auth and Mosquitto TLS',()=>{
     const before=await state();await reading({...sample(firstStart,oldBoot),is_backfill:true});const after=await state();
     delete before.last_received_at;delete before.updated_at;delete after.last_received_at;delete after.updated_at;expect(after).toEqual(before);
   });
-  it('s: all 17 migration checksums unchanged',()=>{for(const f of hashes)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${f.name}`)).digest('hex')).toBe(f.hash);expect(readdirSync('../supabase/migrations').filter(f=>f.endsWith('.sql'))).toHaveLength(17);});
+  it('s: all 18 migration checksums unchanged',()=>{for(const f of hashes)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${f.name}`)).digest('hex')).toBe(f.hash);expect(readdirSync('../supabase/migrations').filter(f=>f.endsWith('.sql'))).toHaveLength(18);});
 });

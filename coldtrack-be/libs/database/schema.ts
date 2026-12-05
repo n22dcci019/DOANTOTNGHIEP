@@ -336,6 +336,15 @@ export interface Profiles {
   version: Generated<number>;
 }
 
+export interface RealtimeSignals {
+  created_at: Generated<Timestamp>;
+  event: string;
+  id: Generated<Int8>;
+  source_id: string;
+  source_table: string;
+  target_user_id: string;
+}
+
 export interface RolePermissions {
   permission_id: string;
   role_id: string;
@@ -498,6 +507,7 @@ export interface DB {
   outbox_events: OutboxEvents;
   permissions: Permissions;
   profiles: Profiles;
+  realtime_signals: RealtimeSignals;
   role_permissions: RolePermissions;
   roles: Roles;
   shipments: Shipments;

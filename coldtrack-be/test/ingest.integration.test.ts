@@ -119,9 +119,9 @@ describe('ingest 3.1 (real PostgreSQL and Mosquitto TLS; no DB/MQTT mocks)', () 
     await Promise.all(clients.splice(0).map(close));for(const socket of sockets)socket.destroy();await new Promise<void>(resolve=>proxy.close(()=>resolve()));await pool.end();
   });
 
-  it('a,u: 17 migrations including 3.2; old 13 checksums unchanged',async()=>{
-    expect(await number('select count(*)::int n from supabase_migrations.schema_migrations')).toBe(17);
-    expect(oldMigrations).toHaveLength(13);expect(readdirSync('../supabase/migrations').filter(n=>n.endsWith('_device_connection_state.sql'))).toHaveLength(1);
+  it('a,u: 18 migrations including 3.2; old 14 checksums unchanged',async()=>{
+    expect(await number('select count(*)::int n from supabase_migrations.schema_migrations')).toBe(18);
+    expect(oldMigrations).toHaveLength(14);expect(readdirSync('../supabase/migrations').filter(n=>n.endsWith('_device_connection_state.sql'))).toHaveLength(1);
     for(const file of oldMigrations)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${file.name}`)).digest('hex')).toBe(file.hash);
     expect((await pool.query("select has_table_privilege('authenticated','public.device_latest_state','INSERT,UPDATE,DELETE') allowed")).rows[0].allowed).toBe(false);
   });

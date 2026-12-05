@@ -1,0 +1,30 @@
+{
+  "id": "K5",
+  "seed": 3705,
+  "description": "900+600 exceeds API off budget",
+  "actions": [
+    {
+      "at": 0,
+      "sample": true,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 900,
+        "key": "budget-900"
+      }
+    },
+    {
+      "at": 0,
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "budget-600"
+      }
+    }
+  ],
+  "expectations": [
+    "API first command accepted/applied; second 409 CONFLICT, details.remaining_seconds=300",
+    "Only first command reaches simulator; budget remains 900"
+  ]
+}

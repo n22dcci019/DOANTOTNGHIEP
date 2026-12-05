@@ -332,12 +332,11 @@ describe('scoped views, private Storage and Realtime publication (real Supabase)
     if (cleanupError) throw new Error(`Storage fixture cleanup failed: ${cleanupError}`);
   }, 60000);
 
-  it('p: publishes exactly alerts and notifications, with RLS-compatible change types', async () => {
+  it('p: publishes only recipient signals after the approved 3.8 publication restriction', async () => {
     const tables = await db.query(`select schemaname, tablename from pg_publication_tables
       where pubname = 'supabase_realtime' order by schemaname, tablename`);
     expect(tables.rows).toEqual([
-      { schemaname: 'public', tablename: 'alerts' },
-      { schemaname: 'public', tablename: 'notifications' },
+      { schemaname: 'public', tablename: 'realtime_signals' },
     ]);
     const publication = await db.query(`select pubinsert, pubupdate, pubdelete, pubtruncate from pg_publication
       where pubname = 'supabase_realtime'`);

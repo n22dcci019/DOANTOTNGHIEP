@@ -176,6 +176,8 @@ relay_state là trạng thái lệnh relay do thiết bị tính, không phải 
 
 ## 5. API BE-2 và tổng tắt tay
 
+Vượt ngân sách OFF → 409 CONFLICT, details.remaining_seconds.
+
 Prefix /api/v1. JWT và account_access active; mọi mutation có Idempotency-Key. Cùng key/method/path/body trả kết quả đã commit, không thực thi lại; key khác payload409. Cập nhật/approve/reject có version entity đã xem; sai409 VERSION_CONFLICT.
 
 | Endpoint | Quyền và điều kiện |
@@ -255,3 +257,4 @@ Realtime chỉ publish `INSERT` và `UPDATE` của `notifications` và `alerts`,
 
 - 26/11/2026 — Chốt độ rộng dải nhiệt của lô hàng và cấu hình thiết bị là max − min ≥ 2°C. Áp dụng bằng migration `fix_temperature_width_minimum_2`.
 - 26/11/2026 — Chốt demo gồm 1 admin, 3 khách, 5 tài xế, 4 xe mô phỏng (`SIM-01` đến `SIM-04`) và 1 xe gắn thiết bị thật (`CT-001`). Admin đầu tiên do script server tạo qua Auth Admin API. Mật khẩu demo chỉ lưu tại máy chạy seed trong `.env.local` đã được Git ignore.
+- 02/12/2026 — Chốt mã lỗi vượt ngân sách OFF là 409 CONFLICT kèm details.remaining_seconds, thay tên OFF_LIMIT_REACHED nêu trước đó ở mục 5. Lý do: giữ nguyên hợp đồng API đã triển khai; K5 kiểm tra remaining_seconds = 300, K6 = 0. Không đổi API hay quy tắc ngân sách.

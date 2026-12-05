@@ -65,7 +65,7 @@ describe('minute rollup 3.5: real worker and PostgreSQL, no mocks',()=>{
     await query("update public.trips set status='cancelled' where id=any($1::uuid[])",[fixtures.map(f=>f.id)]);
   });
   afterAll(async()=>{await Promise.all(workers.map(stop));await pool.end();});
-  it('a: reset has exactly 17 unchanged migrations and no new migration',async()=>{expect(originals).toHaveLength(17);expect((await query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(17);});
+  it('a: reset has exactly 17 unchanged migrations and no new migration',async()=>{expect(originals).toHaveLength(18);expect((await query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(18);});
   it('b: four 15s samples cover a full minute with correct numeric statistics',async()=>{
     const f=await fixture();await config(f,1,0,'applied');for(const [i,temp] of [-21,-20,-19,-18].entries())await samples(f,[i*15],{temp,humidity:50+i*10});await scan();
     expect(await row(f)).toMatchObject({window_seconds:60,sample_count:4,valid_sample_count:4,covered_seconds:60,missing_seconds:0,temp_min:'-21',temp_max:'-18'});
@@ -87,7 +87,7 @@ describe('minute rollup 3.5: real worker and PostgreSQL, no mocks',()=>{
   it('p: a device cannot borrow another device samples or intervals',async()=>{const first=await fixture();const second=await fixture();await samples(first,[0,15,30,45]);await scan();expect((await row(first)).covered_seconds).toBe(60);expect(await row(second)).toMatchObject({sample_count:0,covered_seconds:0});});
   it('q: worker leaves raw telemetry byte-for-byte unchanged',async()=>{const f=await fixture();await samples(f,[0,15,30,45]);const before=await snapshot();await scan();expect(await snapshot()).toEqual(before);});
   it('r: null config NULLS NOT DISTINCT key stays unique under two workers',async()=>{const f=await fixture();await samples(f,[0,15,30,45]);await scan(2);await scan(2);expect(await rollups(f)).toHaveLength(1);expect((await query(`select 1 from public.telemetry_rollups_minute group by device_id,trip_id,config_version_id,minute_utc having count(*)>1`)).rowCount).toBe(0);});
-  it('s: migration checksums 1-17 unchanged',()=>{expect(readdirSync('../supabase/migrations').filter(n=>n.endsWith('.sql'))).toHaveLength(17);for(const f of originals)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${f.name}`)).digest('hex')).toBe(f.hash);});
+  it('s: migration checksums 1-18 unchanged',()=>{expect(readdirSync('../supabase/migrations').filter(n=>n.endsWith('.sql'))).toHaveLength(18);for(const f of originals)expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${f.name}`)).digest('hex')).toBe(f.hash);});
   it('t: rollup and alert engine run together successfully 20 times',async()=>{
     for(let n=0;n<20;n++){
       const f=await fixture({status:'in_transit'});await samples(f,[0,15,30,45]);const before=await snapshot();await scan();

@@ -1,29 +1,29 @@
-# Graph Report - DoAnTotNghiep  (2026-11-30)
+# Graph Report - DoAnTotNghiep  (2026-12-03)
 
 ## Corpus Check
-- 243 files · ~183,583 words
+- 266 files · ~188,598 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 24 file(s) not represented in the graph (top: (none) 9, .css 7, .conf 3)
 
 ## Summary
-- 2116 nodes · 5264 edges · 125 communities (102 shown, 23 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 101 edges (avg confidence: 0.9)
+- 2236 nodes · 5548 edges · 130 communities (104 shown, 26 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 114 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `309b3c02`
+- Built from commit: `369a52ed`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- driverTypes.ts
-- Shared Admin Components
+- DriversPage.tsx
+- App.tsx
 - BE-0: Đặc tả thiết kế backend ColdTrack
 - Status Badges Content
 - ColdTrack — Plan BE-1 đến BE-3 theo BE-0 v0.4
 - ColdTrack Backend
 - Product Interface Rules
-- check-ui-fixes.mjs
+- types.ts
 - coldtrack-web/package.json
 - Driver Implementation Handoff
 - ColdTrack — Plan BE-1 đến BE-3 theo BE-0 v0.3
@@ -39,7 +39,7 @@
 - mqtt-local.ts
 - worker/src/main.ts
 - pending
-- App.tsx
+- landingService.ts
 - Project Setup Guide
 - .create
 - GuardFixtureController
@@ -50,66 +50,66 @@
 - mqtt-credentials.integration.test.ts
 - Demo Environment Flags
 - Cold Chain Architecture
-- ApiRequest
-- 11. Bổ sung thiết kế để triển khai
+- NguoiDung
+- online
 - BE-0: Đặc tả thiết kế backend ColdTrack
 - MutationDto
 - TripEvaluation
-- NguoiDung
+- DemoState
 - schema.ts
 - ref_node_crypto
 - Publisher
 - main.cpp
 - HealthController
-- AlertsService
+- ingest.integration.test.ts
 - Graphify Navigation Rules
 - HTML Document Shell
 - devDependencies
 - TypeScript Project References
-- AdminService
 - ShipmentsService
-- alerts-api.integration.test.ts
+- shipments.service.ts
+- alert-engine.integration.test.ts
 - 11. Bổ sung thiết kế để triển khai
 - adminService.ts
 - services
 - x-app
 - mosquitto-test
 - environment
-- 5. Hợp đồng MQTT
+- AdminService
 - mosquitto
 - 5. Hợp đồng MQTT
-- publisher
 - ingest
+- @eslint/js
 - @playwright/test
 - bootstrap.ts
 - ColdTrack — Thiết kế backend MVP để duyệt
 - trip-evaluation.integration.test.ts
 - ColdTrack
 - ApiError
-- vite.config.ts
+- mqtt-client.ts
 - UpdateProfileDto
 - 2. Tài khoản, hồ sơ và quyền
 - 5. Thời gian, ingest và SD
-- api.module.ts
+- asService
 - 3. ERD
 - 9. GPS và Realtime
-- dependencies
-- scripts
-- ShipmentsController
+- configure-local.mjs
+- ProofUploadInterceptor
+- TripVersionDto
 - profiles-invitations.integration.test.ts
 - ingest.ts
-- alert-engine.integration.test.ts
-- DemoState
-- relay-commands.integration.test.ts
-- NotificationsQueryDto
-- adminTypes.ts
+- .resolve
+- @nestjs/swagger
+- engines
+- dependencies
+- Badge.tsx
 - approved
 - Reading
-- TripVersionDto
-- DriverService
+- scripts
+- Rollup
 - mosquitto
 - rollup.integration.test.ts
-- trip-segments.integration.test.ts
+- api.module.ts
 - Cold-chain ESP32 firmware (ESP32 + MQTT)
 - AlertLevel
 - Lightning Favicon Asset
@@ -120,7 +120,7 @@
 - scripts
 - 11. Bổ sung thiết kế để triển khai
 - compilerOptions
-- AlertEvt
+- IdempotencyInterceptor
 - coldtrack-be/package.json
 - Các bước
 - api
@@ -134,84 +134,93 @@
 - Config
 - netTask
 - 5. Hợp đồng MQTT
-- ProofUploadInterceptor
+- simulator
 - DatabaseLifecycle
 - Bước 3.5 — Rollup phút
+- volumes
+- check-ui-fixes.mjs
+- publisher
+- zod
+- simulator-04
 - gen-certs.sh script
 - test-tls.sh
 
 ## God Nodes (most connected - your core abstractions)
 1. `ApiError` - 50 edges
-2. `ApiRequest` - 49 edges
-3. `react` - 48 edges
-4. `scripts` - 47 edges
+2. `scripts` - 50 edges
+3. `ApiRequest` - 49 edges
+4. `react` - 48 edges
 5. `App()` - 43 edges
-6. `StatePanel()` - 40 edges
-7. `RequirePermission()` - 40 edges
-8. `@nestjs/common` - 40 edges
-9. `numberVi()` - 39 edges
-10. `pg` - 39 edges
+6. `@nestjs/common` - 42 edges
+7. `pg` - 41 edges
+8. `RequirePermission()` - 40 edges
+9. `StatePanel()` - 40 edges
+10. `numberVi()` - 39 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `9. Tiêu chí nghiệm thu triển khai sau BE-0` --references--> `pending()`  [INFERRED]
-  BE-0-backend-spec-v0.3.md → coldtrack-be/test/shipments-api.integration.test.ts
-- `5.1 Topic` --references--> `online()`  [INFERRED]
-  BE-0-backend-spec-review.md → coldtrack-be/test/trip-segments.integration.test.ts
-- `5.1 Topic` --references--> `online()`  [INFERRED]
-  BE-0-backend-spec-v0.3.md → coldtrack-be/test/trip-segments.integration.test.ts
-- `5.1 Topic` --references--> `online()`  [INFERRED]
-  BE-0-backend-spec-v0.4.md → coldtrack-be/test/trip-segments.integration.test.ts
 - `11.1 Quy ước dữ liệu và giao dịch` --references--> `approved()`  [INFERRED]
   BE-0-backend-spec-review.md → coldtrack-be/test/shipments-api.integration.test.ts
+- `11.2 Hợp đồng HTTP API tối thiểu` --references--> `approved()`  [INFERRED]
+  BE-0-backend-spec-review.md → coldtrack-be/test/shipments-api.integration.test.ts
+- `11.1 Quy ước dữ liệu và giao dịch` --references--> `approved()`  [INFERRED]
+  BE-0-backend-spec-v0.3.md → coldtrack-be/test/shipments-api.integration.test.ts
+- `11.2 Hợp đồng HTTP API tối thiểu` --references--> `approved()`  [INFERRED]
+  BE-0-backend-spec-v0.3.md → coldtrack-be/test/shipments-api.integration.test.ts
+- `5.1 Topic` --references--> `online()`  [INFERRED]
+  BE-0-backend-spec-v0.3.md → coldtrack-be/test/trip-segments.integration.test.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (125 total, 23 thin omitted)
+## Communities (130 total, 26 thin omitted)
 
-### Community 0 - "driverTypes.ts"
-Cohesion: 0.17
-Nodes (22): DRIVER_HISTORY_OWNERS, DRIVER_MOCK, DRIVER_RESOURCE_IDS, driverMockConfig(), driverRuntime(), initialDriverSettings(), LoHang, createDriverRepository() (+14 more)
+### Community 0 - "DriversPage.tsx"
+Cohesion: 0.16
+Nodes (23): DRIVER_HISTORY_OWNERS, DRIVER_MOCK, DRIVER_RESOURCE_IDS, driverMockConfig(), driverRuntime(), initialDriverSettings(), adminService, createDriverRepository() (+15 more)
 
-### Community 1 - "Shared Admin Components"
-Cohesion: 0.11
-Nodes (90): validateEmail(), BackLink(), Chart(), DataGate(), DataTable(), ErrorNotice(), Filters(), KeyValues() (+82 more)
+### Community 1 - "App.tsx"
+Cohesion: 0.05
+Nodes (157): App(), HomeRedirect(), OverviewAlias(), AuthContext, AuthProvider(), useAuth(), ForbiddenPage(), GuestRoute() (+149 more)
 
 ### Community 2 - "BE-0: Đặc tả thiết kế backend ColdTrack"
-Cohesion: 0.18
-Nodes (11): 0. Giả định và giá trị khởi đầu, 10. Chờ xác nhận, 12. Quyết định chờ chủ đồ án, 13. Đối chiếu rà soát, 14. Nghiệm thu bổ sung v0.4, 1. Kiến trúc và ranh giới truy cập, 2. ERD, 6. State machines (+3 more)
+Cohesion: 0.15
+Nodes (13): 0. Giả định và giá trị khởi đầu, 10. Chờ xác nhận, 12. Quyết định chờ chủ đồ án, 13. Đối chiếu rà soát, 14. Nghiệm thu bổ sung v0.4, 1. Kiến trúc và ranh giới truy cập, 2. ERD, 4. Ma trận quyền (+5 more)
 
 ### Community 3 - "Status Badges Content"
-Cohesion: 0.08
-Nodes (52): roleHome(), Badge(), BadgeProps, BadgeVariant, getVariantFromStatus(), variantStyles, landingContent, LANDING_MOCK_OPTIONS (+44 more)
+Cohesion: 0.17
+Nodes (30): landingContent, ArchitectureNode(), ComparisonItem(), FAQItem(), FeatureCard(), FoodRow(), icons, LandingArrow() (+22 more)
 
 ### Community 4 - "ColdTrack — Plan BE-1 đến BE-3 theo BE-0 v0.4"
 Cohesion: 0.06
-Nodes (31): 1. Phạm vi và thông số, 2. Kiến trúc và phân quyền, 3. Schema tối thiểu, 4.1 Dải nhiệt, 4.2 Relay tay, 4.3 Telemetry và giờ, 4. MQTT và firmware, 5. API BE-2 và tổng tắt tay (+23 more)
+Nodes (32): 1. Phạm vi và thông số, 2. Kiến trúc và phân quyền, 3. Schema tối thiểu, 4.1 Dải nhiệt, 4.2 Relay tay, 4.3 Telemetry và giờ, 4. MQTT và firmware, 5. API BE-2 và tổng tắt tay (+24 more)
 
 ### Community 5 - "ColdTrack Backend"
 Cohesion: 0.08
-Nodes (24): Bước 0.1 — API, Bước 0.2 — Docker Compose TLS, Bước 1.1 — Baseline tài khoản, Bước 1.2 — Xe, thiết bị và phân công, Bước 1.3 — Lô, chuyến, giao nhận và phiên thiết bị, Bước 1.8 — Seed demo và kiểu Kysely, Bước 1.9 — MQTT TLS, Bước 2.1 — Guard API (+16 more)
+Nodes (25): Bước 0.1 — API, Bước 0.2 — Docker Compose TLS, Bước 1.1 — Baseline tài khoản, Bước 1.2 — Xe, thiết bị và phân công, Bước 1.3 — Lô, chuyến, giao nhận và phiên thiết bị, Bước 1.8 — Seed demo và kiểu Kysely, Bước 1.9 — MQTT TLS, Bước 2.1 — Guard API (+17 more)
 
 ### Community 6 - "Product Interface Rules"
 Cohesion: 0.07
 Nodes (8): Badge, ColdTrack Web: Quy tắc nghiệp vụ và từ vựng, Drawer, Header, Modal, Sidebar, StatCard, Table
 
+### Community 7 - "types.ts"
+Cohesion: 0.09
+Nodes (17): AuthContextType, open(), allowedPaths, postLoginDestination(), ProtectedRouteProps, AuthError, AuthService, authService (+9 more)
+
 ### Community 8 - "coldtrack-web/package.json"
-Cohesion: 0.12
-Nodes (21): devDependencies, jsdom@^29.1.1, oxlint@^1.89.0, @testing-library/react@^16.3.3, @testing-library/user-event@^14.6.8, @types/node@^24.19.2, @types/react@^19.3.0, @types/react-dom@^19.3.0 (+13 more)
+Cohesion: 0.10
+Nodes (25): devDependencies, jsdom@^29.1.1, oxlint@^1.89.0, @testing-library/react@^16.3.3, @testing-library/user-event@^14.6.8, @types/node@^24.19.2, @types/react@^19.3.0, @types/react-dom@^19.3.0 (+17 more)
 
 ### Community 9 - "Driver Implementation Handoff"
 Cohesion: 0.09
 Nodes (8): B4 — Tài xế ColdTrack Web, datChuan, DRIVER_HISTORY_OWNERS, DRIVER_RESOURCE_IDS, DriverProvider, DriverRepository, DriverService, trangThaiNhietDo
 
 ### Community 10 - "ColdTrack — Plan BE-1 đến BE-3 theo BE-0 v0.3"
-Cohesion: 0.15
-Nodes (13): BE-1 — Nền dữ liệu, quyền và môi trường, BE-2 — API nghiệp vụ, transaction và lệnh, BE-3 — Ingest, firmware contract, cảnh báo và demo đầu-cuối, C2. Đồng bộ trạng thái máy nén, C3. Ingest chạy ở đâu, chi phí và rủi ro?, C4. Realtime: bảng, kênh và kết nối, C5. Công cụ truy vấn và chống lệch schema, C6. Simulator chạy và kiểm thử thế nào? (+5 more)
+Cohesion: 0.14
+Nodes (14): BE-1 — Nền dữ liệu, quyền và môi trường, BE-2 — API nghiệp vụ, transaction và lệnh, BE-3 — Ingest, firmware contract, cảnh báo và demo đầu-cuối, C1. Mosquitto xác thực thế nào?, C2. Đồng bộ trạng thái máy nén, C3. Ingest chạy ở đâu, chi phí và rủi ro?, C4. Realtime: bảng, kênh và kết nối, C5. Công cụ truy vấn và chống lệch schema (+6 more)
 
 ### Community 11 - "data.ts"
-Cohesion: 0.14
-Nodes (19): ADMIN_MOCK_OPTIONS, createAdminMockData(), MOCK_CANH_BAO, MOCK_LICH_SU, MOCK_LO_HANG, MOCK_NHAT_KY, MOCK_USERS, MOCK_XE (+11 more)
+Cohesion: 0.17
+Nodes (13): open(), ADMIN_MOCK_OPTIONS, AUTH_MOCK, MOCK_CANH_BAO, MOCK_LICH_SU, MOCK_LO_HANG, MOCK_NHAT_KY, MOCK_THONG_KE (+5 more)
 
 ### Community 12 - "Frontend TypeScript Configuration"
 Cohesion: 0.10
@@ -250,28 +259,32 @@ Cohesion: 0.11
 Nodes (29): derive, hashMosquittoCredential(), matchesMosquittoHash(), MOSQUITTO_HASH_ITERATIONS, assertSim(), atomicWrite(), config, createSecret() (+21 more)
 
 ### Community 21 - "worker/src/main.ts"
-Cohesion: 0.18
-Nodes (7): engine, env, evaluation, pool, publisher, rollup, Rollup
+Cohesion: 0.22
+Nodes (8): engine, env, evaluation, pool, publisher, rollup, validateEnvironment(), startTransport()
 
 ### Community 22 - "pending"
-Cohesion: 0.11
-Nodes (20): 0. Giả định và giá trị khởi đầu, 10. Chờ xác nhận, 12. Phiếu rà soát của chủ đồ án, 1. Kiến trúc và ranh giới truy cập, 2. ERD, 4. Ma trận quyền, 6. State machines, 7. Quy tắc nghiệp vụ (+12 more)
+Cohesion: 0.18
+Nodes (10): 0. Giả định và giá trị khởi đầu, 10. Chờ xác nhận, 12. Phiếu rà soát của chủ đồ án, 1. Kiến trúc và ranh giới truy cập, 2. ERD, 4. Ma trận quyền, 6. State machines, 7. Quy tắc nghiệp vụ (+2 more)
 
-### Community 23 - "App.tsx"
-Cohesion: 0.05
-Nodes (69): App(), HomeRedirect(), OverviewAlias(), AuthContext, AuthContextType, AuthProvider(), useAuth(), open() (+61 more)
+### Community 23 - "landingService.ts"
+Cohesion: 0.18
+Nodes (14): LANDING_MOCK_OPTIONS, LANDING_TESTIMONIALS, landingMockPresets(), landingMockRecords(), PublicMilestone, PublicTracking, Testimonial, Identity() (+6 more)
 
 ### Community 24 - "Project Setup Guide"
 Cohesion: 0.25
 Nodes (6): Oxlint, React, React + TypeScript + Vite, SWC, TypeScript, Vite
+
+### Community 25 - ".create"
+Cohesion: 0.11
+Nodes (3): CreateRelayCommandDto, RelayCommandsController, RelayCommandsService
 
 ### Community 27 - "alert-engine.ts"
 Cohesion: 0.20
 Nodes (9): Alert, Config, Log, Reading, Rule, rules, Stamp, State (+1 more)
 
 ### Community 28 - "trips-api.integration.test.ts"
-Cohesion: 0.16
-Nodes (14): account(), depart(), Fixture, fixture(), get(), JPEG, PNG, Proof (+6 more)
+Cohesion: 0.14
+Nodes (15): TripsModule, account(), depart(), Fixture, fixture(), get(), JPEG, PNG (+7 more)
 
 ### Community 29 - ".create"
 Cohesion: 0.12
@@ -293,41 +306,45 @@ Nodes (6): VITE_DEMO, VITE_DEMO, VITE_DEMO, VITE_DEMO, VITE_DEMO, VITE_DEMO
 Cohesion: 0.33
 Nodes (6): Audit log, coi lại giao thức MQTT : mosquitto mqtt, ETA, GPS, MQTT, Proof of Delivery
 
-### Community 34 - "ApiRequest"
-Cohesion: 0.15
-Nodes (5): AccountsController, TripsController, RequirePermission(), ApiRequest, IDEMPOTENT
-
-### Community 35 - "11. Bổ sung thiết kế để triển khai"
+### Community 34 - "NguoiDung"
 Cohesion: 0.20
-Nodes (10): 11.4 Tính liên tục và vòng đời cảnh báo, 11.5.1 Thoát manual_off và ưu tiên firmware (F1/F12), 11.5.2 Tổng ngân sách off mỗi chuyến (F2), 11.5.3 Phục hồi control_seq khi hỏng flash/thay thiết bị (F10), 11.5 Lệnh, outbox và cấu hình hiệu lực, 11.6 Hoàn thành chuyến, độ phủ và bằng chứng giao nhận, 11.7 Đọc dữ liệu, RLS và bí mật, 11.8 Tổng hợp, dung lượng và tác vụ nền (+2 more)
+Nodes (4): LoHang, NguoiDung, CustomerRepository, DriverRepository
+
+### Community 35 - "online"
+Cohesion: 0.15
+Nodes (13): 11.3 Thời gian, gửi bù và phân chuyến, 5.1 Topic, 5.2 Payload telemetry, 5.3 Sync ACK, 5.4 Lệnh điều khiển, 5.5 Time-sync, 5.6 Quyền ACL (Mosquitto), 5. Hợp đồng MQTT (+5 more)
 
 ### Community 36 - "BE-0: Đặc tả thiết kế backend ColdTrack"
-Cohesion: 0.17
-Nodes (12): 0. Giả định và giá trị khởi đầu, 10. Chờ xác nhận, 12. Quyết định chờ chủ đồ án, 13. Đối chiếu rà soát, 14. Nghiệm thu bổ sung v0.3, 1. Kiến trúc và ranh giới truy cập, 2. ERD, 6. State machines (+4 more)
+Cohesion: 0.15
+Nodes (13): 0. Giả định và giá trị khởi đầu, 10. Chờ xác nhận, 12. Quyết định chờ chủ đồ án, 13. Đối chiếu rà soát, 14. Nghiệm thu bổ sung v0.3, 1. Kiến trúc và ranh giới truy cập, 2. ERD, 4. Ma trận quyền (+5 more)
 
 ### Community 38 - "TripEvaluation"
 Cohesion: 0.17
 Nodes (7): shutdown(), TripEvaluation, evaluateLockedTrip(), EvaluationQuery, Metrics, pool, worker
 
-### Community 39 - "NguoiDung"
-Cohesion: 0.22
-Nodes (3): NguoiDung, CustomerRepository, DriverRepository
+### Community 39 - "DemoState"
+Cohesion: 0.11
+Nodes (4): DemoState, Value, CustomerService, DriverService
 
 ### Community 40 - "schema.ts"
 Cohesion: 0.05
-Nodes (42): AccountAccess, AccountInvitations, AlertEngineState, AlertEvents, Alerts, AuditLogs, CustomerShipmentsView, CustomerTripsView (+34 more)
+Nodes (43): AccountAccess, AccountInvitations, AlertEngineState, AlertEvents, Alerts, AuditLogs, CustomerShipmentsView, CustomerTripsView (+35 more)
 
 ### Community 41 - "ref_node_crypto"
-Cohesion: 0.04
-Nodes (60): Command, Event, publisherTransport(), Transport, mqtt@5.16.1, device, env, mqtt (+52 more)
+Cohesion: 0.03
+Nodes (67): RelayCommandsModule, TemperatureConfigsModule, device, env, mqtt, asClient(), env, profileIds() (+59 more)
+
+### Community 42 - "Publisher"
+Cohesion: 0.20
+Nodes (6): Command, Event, publishCommand(), Publisher, publisherTransport(), Transport
 
 ### Community 43 - "main.cpp"
 Cohesion: 0.11
 Nodes (7): ensureMqtt(), loadConfig(), onMessage(), publishAck(), publishConfig(), saveConfig(), setup()
 
-### Community 45 - "AlertsService"
-Cohesion: 0.16
-Nodes (3): AlertsController, NotificationsController, AlertsService
+### Community 45 - "ingest.integration.test.ts"
+Cohesion: 0.17
+Nodes (11): asClient(), env, isolated(), rejects(), ack(), command(), exec, Packet (+3 more)
 
 ### Community 46 - "Graphify Navigation Rules"
 Cohesion: 0.67
@@ -338,28 +355,28 @@ Cohesion: 0.67
 Nodes (3): <!doctype html>, ColdTrack, Inter
 
 ### Community 48 - "devDependencies"
-Cohesion: 0.06
-Nodes (31): devDependencies, eslint@^10.15.0, @eslint/js@^10.0.1, jest@^30.5.2, kysely-codegen@0.20.0, prettier@3.10.1, supabase@3.1.0, tsx@4.23.15 (+23 more)
+Cohesion: 0.09
+Nodes (31): devDependencies, eslint@^10.15.0, jest@^30.5.2, kysely-codegen@0.20.0, prettier@3.10.1, supabase@3.1.0, tsx@4.23.15, @types/express@5.0.6 (+23 more)
 
-### Community 51 - "ShipmentsService"
-Cohesion: 0.15
-Nodes (7): CreateShipmentDto, RejectShipmentDto, ShipmentVersionDto, UpdateShipmentDto, isUnique(), ShipmentsService, DB
+### Community 51 - "shipments.service.ts"
+Cohesion: 0.22
+Nodes (5): AssignShipmentDto, CreateShipmentDto, RejectShipmentDto, ShipmentVersionDto, UpdateShipmentDto
 
-### Community 52 - "alerts-api.integration.test.ts"
-Cohesion: 0.12
-Nodes (11): AlertsModule, validateEnvironment(), startTransport(), reflect-metadata@0.2.2, Alert, AlertsTestModule, Notification, Page (+3 more)
+### Community 52 - "alert-engine.integration.test.ts"
+Cohesion: 0.16
+Nodes (8): EngineTestModule, Fixture, SampleOptions, scan(), start(), stop(), until(), Worker
 
 ### Community 53 - "11. Bổ sung thiết kế để triển khai"
-Cohesion: 0.14
-Nodes (14): 11.3 Thời gian, gửi bù và phân chuyến, 11.1 Quy ước dữ liệu và giao dịch, 11.3 Thời gian, gửi bù và phân chuyến, 11.4 Tính liên tục và vòng đời cảnh báo, 11.5 Lệnh, outbox và cấu hình hiệu lực, 11.6 Hoàn thành chuyến, độ phủ và bằng chứng giao nhận, 11.7 Đọc dữ liệu, RLS và bí mật, 11.8 Tổng hợp, dung lượng và tác vụ nền (+6 more)
+Cohesion: 0.22
+Nodes (9): 11.1 Quy ước dữ liệu và giao dịch, 11.2 Hợp đồng HTTP API tối thiểu, 11.4 Tính liên tục và vòng đời cảnh báo, 11.5 Lệnh, outbox và cấu hình hiệu lực, 11.6 Hoàn thành chuyến, độ phủ và bằng chứng giao nhận, 11.7 Đọc dữ liệu, RLS và bí mật, 11.8 Tổng hợp, dung lượng và tác vụ nền, 11.9 Nghiệm thu bổ sung (+1 more)
 
 ### Community 54 - "adminService.ts"
 Cohesion: 0.13
-Nodes (26): CUSTOMER_HISTORY_OWNERS, customerMockConfig(), initialCustomerSettings(), adminService, createMockAdminService(), setup(), AdminError, TemperatureConfig (+18 more)
+Nodes (27): createAdminMockData(), CUSTOMER_HISTORY_OWNERS, customerMockConfig(), initialCustomerSettings(), ChuyenLichSu, createMockAdminService(), setup(), AdminError (+19 more)
 
 ### Community 55 - "services"
-Cohesion: 0.22
-Nodes (8): image, ports, restart, name, services, mailpit, volumes, mqtt-data
+Cohesion: 0.13
+Nodes (14): image, ports, restart, name, services, mailpit, simulator-02, simulator-03 (+6 more)
 
 ### Community 56 - "x-app"
 Cohesion: 0.20
@@ -370,12 +387,8 @@ Cohesion: 0.20
 Nodes (10): command, image, networks, ports, profiles, volumes, networks, tls-test (+2 more)
 
 ### Community 58 - "environment"
-Cohesion: 0.42
-Nodes (9): environment, DATABASE_URL, MQTT_CA_FILE, MQTT_URL, NODE_ENV, PORT, environment, environment (+1 more)
-
-### Community 59 - "5. Hợp đồng MQTT"
-Cohesion: 0.29
-Nodes (7): 5.1 Topic, 5.2 Payload telemetry, 5.3 Sync ACK, 5.4 Lệnh điều khiển, 5.5 Time-sync, 5.6 Quyền ACL (Mosquitto), 5. Hợp đồng MQTT
+Cohesion: 0.33
+Nodes (11): environment, DATABASE_URL, MQTT_CA_FILE, MQTT_URL, NODE_ENV, PORT, SIMULATOR_DATA_DIR, environment (+3 more)
 
 ### Community 60 - "mosquitto"
 Cohesion: 0.40
@@ -385,13 +398,13 @@ Nodes (5): image, ports, restart, volumes, mosquitto
 Cohesion: 0.29
 Nodes (7): 5.1 Topic, 5.2 Payload telemetry, 5.3 Sync ACK, 5.4 Lệnh điều khiển, 5.5 Time-sync, 5.6 Quyền ACL (Mosquitto), 5. Hợp đồng MQTT
 
-### Community 62 - "publisher"
+### Community 62 - "ingest"
 Cohesion: 0.24
-Nodes (10): build, context, target, build, build, env_file, init, restart (+2 more)
+Nodes (11): build, context, target, build, env_file, init, restart, volumes (+3 more)
 
-### Community 63 - "ingest"
+### Community 63 - "@eslint/js"
 Cohesion: 0.40
-Nodes (5): env_file, init, restart, volumes, ingest
+Nodes (4): @eslint/js@^10.0.1, typescript-eslint@^8.73.0, @eslint/js, typescript-eslint
 
 ### Community 64 - "@playwright/test"
 Cohesion: 0.14
@@ -410,20 +423,20 @@ Cohesion: 0.13
 Nodes (14): evaluate(), EvaluationTestModule, Fixture, fixture(), ORIGINAL_CUSTOMER, ORIGINAL_DRIVER, ready(), request() (+6 more)
 
 ### Community 68 - "ColdTrack"
-Cohesion: 0.33
-Nodes (4): Backend, Chạy frontend web, ColdTrack, Cấu trúc dự án
+Cohesion: 0.29
+Nodes (5): Simulator (3.7), Backend, Chạy frontend web, ColdTrack, Cấu trúc dự án
 
 ### Community 69 - "ApiError"
-Cohesion: 0.11
-Nodes (9): AccountsService, invitationHash(), isUniqueConflict(), TripsService, asService(), ApiError, assertVersion(), canonicalJson() (+1 more)
+Cohesion: 0.17
+Nodes (6): TripsService, asService(), ApiError, assertVersion(), canonicalJson(), proofFormat()
 
-### Community 70 - "vite.config.ts"
-Cohesion: 0.22
-Nodes (7): @tailwindcss/vite@^4.3.3, vite@^8.3.5, @vitejs/plugin-react@^6.1.2, checkoutKey, @tailwindcss/vite, vite, @vitejs/plugin-react
+### Community 70 - "mqtt-client.ts"
+Cohesion: 0.07
+Nodes (27): Clock, RealClock, VirtualClock, base, commandSchema, Firmware, Journal, JournalRecord (+19 more)
 
 ### Community 71 - "UpdateProfileDto"
-Cohesion: 0.15
-Nodes (5): AcceptInvitationDto, InviteDto, UpdateProfileDto, class-transformer@0.5.1, class-transformer
+Cohesion: 0.13
+Nodes (6): AcceptInvitationDto, InviteDto, UpdateProfileDto, AccountsService, invitationHash(), isUniqueConflict()
 
 ### Community 72 - "2. Tài khoản, hồ sơ và quyền"
 Cohesion: 0.50
@@ -433,10 +446,6 @@ Nodes (4): 2.1. Nguồn quyền, 2.2. Ma trận quyền, 2.3. Ranh giới dữ l
 Cohesion: 0.50
 Nodes (4): 5.1. Định dạng bản tin, 5.2. Pipeline, 5.3. Mất kết nối và SD đầy, 5. Thời gian, ingest và SD
 
-### Community 74 - "api.module.ts"
-Cohesion: 0.06
-Nodes (17): ApiModule, configureApi(), AuthGuard, ApiExceptionFilter, requestId(), IdempotencyInterceptor, JwtVerifier, @nestjs/core@12.4.2 (+9 more)
-
 ### Community 75 - "3. ERD"
 Cohesion: 0.67
 Nodes (3): 3.1. Tài khoản và phân quyền, 3.2. Vận chuyển, dữ liệu và điều khiển, 3. ERD
@@ -445,13 +454,13 @@ Nodes (3): 3.1. Tài khoản và phân quyền, 3.2. Vận chuyển, dữ liệu
 Cohesion: 0.67
 Nodes (3): 9.1. Chính sách GPS đề xuất để duyệt, 9.2. Cơ chế realtime, 9. GPS và Realtime
 
-### Community 77 - "dependencies"
-Cohesion: 0.25
-Nodes (8): dependencies, lucide-react@^1.65.0, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.5, tailwindcss@^4.3.3, react-dom, tailwindcss
+### Community 77 - "configure-local.mjs"
+Cohesion: 0.18
+Nodes (8): brokerConfig, databaseAddress, db, deviceFile, envFile, passwordPath, root, status
 
-### Community 78 - "scripts"
-Cohesion: 0.33
-Nodes (6): scripts, build, dev, lint, preview, test
+### Community 79 - "TripVersionDto"
+Cohesion: 0.16
+Nodes (4): TripNotesDto, TripProofDto, TripVersionDto, TripsController
 
 ### Community 80 - "profiles-invitations.integration.test.ts"
 Cohesion: 0.09
@@ -461,37 +470,29 @@ Nodes (11): AccountsModule, errorStatus, EMAIL_SENDER, EmailMessage, EmailModule
 Cohesion: 0.09
 Nodes (26): canonical(), Drop, hash(), Ingest, Log, client, env, ingest (+18 more)
 
-### Community 82 - "alert-engine.integration.test.ts"
-Cohesion: 0.16
-Nodes (8): EngineTestModule, Fixture, SampleOptions, scan(), start(), stop(), until(), Worker
+### Community 82 - ".resolve"
+Cohesion: 0.07
+Nodes (16): AlertsQueryDto, AlertVersionDto, NotificationsQueryDto, ReadNotificationDto, ResolveAlertDto, AlertsController, NotificationsController, signal (+8 more)
 
-### Community 83 - "DemoState"
+### Community 85 - "dependencies"
 Cohesion: 0.20
-Nodes (4): AdminContextValue, DemoState, Value, CustomerService
+Nodes (10): dependencies, lucide-react@^1.65.0, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.5, tailwindcss@^4.3.3, @tailwindcss/vite@^4.3.3, react-dom (+2 more)
 
-### Community 84 - "relay-commands.integration.test.ts"
-Cohesion: 0.15
-Nodes (10): RelayCommandsModule, account(), Command, Fixture, fixture(), ORIGINAL_DRIVER_PERMISSIONS, RelayTestModule, request() (+2 more)
-
-### Community 85 - "NotificationsQueryDto"
-Cohesion: 0.18
-Nodes (5): AlertsQueryDto, AlertVersionDto, NotificationsQueryDto, ReadNotificationDto, ResolveAlertDto
-
-### Community 86 - "adminTypes.ts"
-Cohesion: 0.23
-Nodes (10): ChuyenLichSu, Assignment, Driver, HistoryTrip, MapPoint, Settings, Telemetry, DriverContext (+2 more)
+### Community 86 - "Badge.tsx"
+Cohesion: 0.31
+Nodes (7): Badge(), BadgeProps, BadgeVariant, getVariantFromStatus(), variantStyles, PlaceholderPage(), PlaceholderProps
 
 ### Community 87 - "approved"
-Cohesion: 0.25
-Nodes (11): 11.2 Hợp đồng HTTP API tối thiểu, 3. Bảng và ràng buộc chính, 11.2 Hợp đồng HTTP API tối thiểu, 3. Bảng và ràng buộc chính, 11.1 Quy ước dữ liệu và giao dịch, 11.2 Hợp đồng HTTP API tối thiểu, 3. Bảng và ràng buộc chính, device() (+3 more)
+Cohesion: 0.11
+Nodes (23): 3. Bảng và ràng buộc chính, 3. Bảng và ràng buộc chính, 11.1 Quy ước dữ liệu và giao dịch, 11.2 Hợp đồng HTTP API tối thiểu, 11.4 Tính liên tục và vòng đời cảnh báo, 11.5.1 Thoát manual_off và ưu tiên firmware (F1/F12), 11.5.2 Tổng ngân sách off mỗi chuyến (F2), 11.5.3 Phục hồi control_seq khi hỏng flash/thay thiết bị (F10) (+15 more)
 
 ### Community 88 - "Reading"
 Cohesion: 0.18
 Nodes (13): bufferToSD(), buildJson(), publishReading(), Reading, alert, door, gpsFix, hum (+5 more)
 
-### Community 89 - "TripVersionDto"
-Cohesion: 0.31
-Nodes (3): TripNotesDto, TripProofDto, TripVersionDto
+### Community 89 - "scripts"
+Cohesion: 0.33
+Nodes (6): scripts, build, dev, lint, preview, test
 
 ### Community 91 - "mosquitto"
 Cohesion: 0.20
@@ -501,37 +502,33 @@ Nodes (9): container_name, image, ports, restart, volumes, services, mosquitto, 
 Cohesion: 0.19
 Nodes (7): Fixture, Options, scan(), start(), stop(), until(), Worker
 
-### Community 93 - "trip-segments.integration.test.ts"
-Cohesion: 0.10
-Nodes (16): TemperatureConfigsModule, TripsModule, account(), Config, ConfigTestModule, create(), Fixture, fixture() (+8 more)
+### Community 93 - "api.module.ts"
+Cohesion: 0.05
+Nodes (30): AlertsModule, AppModule, createApi(), DevicesModule, HealthModule, ShipmentsModule, ApiModule, configureApi() (+22 more)
 
 ### Community 94 - "Cold-chain ESP32 firmware (ESP32 + MQTT)"
 Cohesion: 0.25
-Nodes (7): alert(), 1. Chạy Mosquitto, 2. Đấu nối (ESP32 DevKit V1), 3. Topic MQTT, 4. Test, 5. Lưu ý, Cold-chain ESP32 firmware (ESP32 + MQTT)
+Nodes (7): alert(), 1. Chạy Mosquitto, 2. Đấu nối (ESP32 DevKit V1), 3. Topic MQTT, 4. Test, 5. Lưu ý, Cold-chain ESP32 firmware (phần 1: ESP32 + MQTT)
 
 ### Community 95 - "AlertLevel"
-Cohesion: 0.29
-Nodes (7): AlertLevel, AL_CRITICAL, AL_DOOR, AL_HIGH, AL_LOW, AL_OK, AL_SENSOR
+Cohesion: 0.18
+Nodes (11): AlertEvt, level, temp, ts, AlertLevel, AL_CRITICAL, AL_DOOR, AL_HIGH (+3 more)
 
 ### Community 101 - "scripts"
 Cohesion: 0.04
-Nodes (47): scripts, build, check:local, db:migration, db:reset, db:seed, db:start, db:start:full (+39 more)
+Nodes (50): scripts, build, check:local, db:migration, db:reset, db:seed, db:start, db:start:full (+42 more)
 
 ### Community 102 - "11. Bổ sung thiết kế để triển khai"
-Cohesion: 0.25
-Nodes (8): 11.1 Quy ước dữ liệu và giao dịch, 11.4 Tính liên tục và vòng đời cảnh báo, 11.5 Lệnh, outbox và cấu hình hiệu lực, 11.6 Hoàn thành chuyến và bằng chứng giao nhận, 11.7 Đọc dữ liệu, RLS và bí mật, 11.8 Tổng hợp, dung lượng và tác vụ nền, 11.9 Nghiệm thu bổ sung, 11. Bổ sung thiết kế để triển khai
+Cohesion: 0.22
+Nodes (9): 11.1 Quy ước dữ liệu và giao dịch, 11.2 Hợp đồng HTTP API tối thiểu, 11.4 Tính liên tục và vòng đời cảnh báo, 11.5 Lệnh, outbox và cấu hình hiệu lực, 11.6 Hoàn thành chuyến và bằng chứng giao nhận, 11.7 Đọc dữ liệu, RLS và bí mật, 11.8 Tổng hợp, dung lượng và tác vụ nền, 11.9 Nghiệm thu bổ sung (+1 more)
 
 ### Community 103 - "compilerOptions"
 Cohesion: 0.12
 Nodes (16): compilerOptions, emitDecoratorMetadata, esModuleInterop, experimentalDecorators, forceConsistentCasingInFileNames, module, moduleResolution, outDir (+8 more)
 
-### Community 104 - "AlertEvt"
-Cohesion: 0.33
-Nodes (6): AlertEvt, level, temp, ts, publishAlert(), r2()
-
 ### Community 105 - "coldtrack-be/package.json"
-Cohesion: 0.06
-Nodes (33): CreateRelayCommandDto, dependencies, class-validator@0.15.1, dotenv@18.0.10, helmet@8.3.0, jose@6.2.17, kysely@0.29.8, multer@^2.5.0 (+25 more)
+Cohesion: 0.09
+Nodes (23): dependencies, class-transformer@0.5.1, class-validator@0.15.1, dotenv@18.0.10, helmet@8.3.0, jose@6.2.17, kysely@0.29.8, mqtt@5.16.1 (+15 more)
 
 ### Community 106 - "Các bước"
 Cohesion: 0.20
@@ -546,8 +543,8 @@ Cohesion: 0.20
 Nodes (6): BE-1 — Dữ liệu, quyền và môi trường, BE-2 — API, giao dịch và publisher, BE-3 — Firmware contract, ingest, simulator và demo, Bàn giao và giới hạn lượt này, Ghi chú thay đổi, Quyết định hiện hành
 
 ### Community 109 - "@nestjs/common"
-Cohesion: 0.11
-Nodes (28): Principal, AppModule, createApi(), DevicesModule, HealthModule, Principal, AssignShipmentDto, ShipmentsModule (+20 more)
+Cohesion: 0.10
+Nodes (26): AccountsController, Principal, Principal, ShipmentsController, Principal, Shipment, Principal, Principal (+18 more)
 
 ### Community 110 - "tsconfig.build.json"
 Cohesion: 0.50
@@ -562,40 +559,56 @@ Cohesion: 0.25
 Nodes (7): name, private, scripts, build, lint, start, test
 
 ### Community 114 - "sampleAndQueue"
-Cohesion: 0.33
-Nodes (6): controlTEC(), evalAlert(), nowEpoch(), lat, sampleAndQueue(), syncTimeFromGPS()
+Cohesion: 0.29
+Nodes (7): controlTEC(), evalAlert(), nowEpoch(), readDoorOpen(), lat, sampleAndQueue(), syncTimeFromGPS()
 
 ### Community 115 - "Config"
 Cohesion: 0.40
 Nodes (5): Config, setpoint, tempCritical, tempMax, tempMin
 
 ### Community 116 - "netTask"
-Cohesion: 0.50
-Nodes (5): doAlertCall(), ensureNetwork(), flushSD(), loop(), netTask()
+Cohesion: 0.33
+Nodes (7): doAlertCall(), ensureNetwork(), flushSD(), loop(), netTask(), publishAlert(), r2()
 
 ### Community 117 - "5. Hợp đồng MQTT"
 Cohesion: 0.29
 Nodes (7): 5.1 Topic, 5.2 Payload telemetry, 5.3 Sync ACK, 5.4 Lệnh điều khiển, 5.5 Time-sync, 5.6 Quyền ACL (Mosquitto), 5. Hợp đồng MQTT
 
+### Community 118 - "simulator"
+Cohesion: 0.33
+Nodes (6): simulator, depends_on, env_file, init, restart, volumes
+
+### Community 121 - "volumes"
+Cohesion: 0.33
+Nodes (6): volumes, mqtt-data, simulator-01, simulator-02, simulator-03, simulator-04
+
+### Community 124 - "publisher"
+Cohesion: 0.40
+Nodes (5): env_file, init, restart, volumes, publisher
+
+### Community 127 - "simulator-04"
+Cohesion: 0.50
+Nodes (4): simulator-04, env_file, extends, volumes
+
 ## Knowledge Gaps
-- **82 isolated node(s):** `level`, `temp`, `ts`, `./tsconfig.json`, `./tsconfig.json` (+77 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 935 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **82 isolated node(s):** `./tsconfig.json`, `./tsconfig.json`, `AL_OK`, `AL_LOW`, `AL_HIGH` (+77 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 993 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `Shared Admin Components` to `Status Badges Content`, `coldtrack-web/package.json`, `dependencies`, `adminTypes.ts`, `App.tsx`?**
-  _High betweenness centrality (0.124) - this node is a cross-community bridge._
-- **What connects `level`, `temp`, `ts` to the rest of the system?**
+- **Why does `react` connect `App.tsx` to `Status Badges Content`, `coldtrack-web/package.json`, `dependencies`, `Badge.tsx`, `landingService.ts`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **What connects `./tsconfig.json`, `./tsconfig.json`, `AL_OK` to the rest of the system?**
   _82 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Shared Admin Components` be split into smaller, more focused modules?**
-  _Cohesion score 0.10715713714514194 - nodes in this community are weakly interconnected._
-- **Why does `pending()` connect `pending` to `Các bước`, `BE-0: Đặc tả thiết kế backend ColdTrack`, `api.module.ts`, `approved`?**
-  _High betweenness centrality (0.112) - this node is a cross-community bridge._
-- **Should `Status Badges Content` be split into smaller, more focused modules?**
-  _Cohesion score 0.08365384615384615 - nodes in this community are weakly interconnected._
+- **Should `App.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.053862089375554895 - nodes in this community are weakly interconnected._
 - **Why does `@playwright/test` connect `@playwright/test` to `coldtrack-web/package.json`, `check-ui-fixes.mjs`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+  _High betweenness centrality (0.087) - this node is a cross-community bridge._
 - **Should `ColdTrack — Plan BE-1 đến BE-3 theo BE-0 v0.4` be split into smaller, more focused modules?**
-  _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.058823529411764705 - nodes in this community are weakly interconnected._
+- **Why does `react-router-dom` connect `App.tsx` to `coldtrack-web/package.json`, `Status Badges Content`, `dependencies`, `landingService.ts`?**
+  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+- **Should `ColdTrack Backend` be split into smaller, more focused modules?**
+  _Cohesion score 0.08 - nodes in this community are weakly interconnected._

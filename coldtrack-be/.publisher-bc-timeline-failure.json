@@ -1,0 +1,63 @@
+{
+  "events": [
+    {
+      "event": "api_request_received",
+      "at": "2026-12-03T08:20:48.713Z",
+      "monotonicMs": 5303.2359
+    },
+    {
+      "event": "worker_spawn",
+      "at": "2026-12-03T08:20:48.993Z",
+      "monotonicMs": 5583.9136
+    }
+  ],
+  "snapshots": [
+    {
+      "kind": "transition",
+      "at": "2026-12-03T08:20:48.978Z",
+      "monotonicMs": 5568.195,
+      "command_id": "b9421a76-c008-4306-9af2-dbe5bc0eebb7",
+      "created_at": "2026-12-03T08:20:48.864Z",
+      "updated_at": "2026-12-03T08:20:48.864Z",
+      "command_status": "queued",
+      "failure_reason": null,
+      "outbox_status": "pending",
+      "published_at": null,
+      "attempts": 0,
+      "attempt_at": null,
+      "attempt_result": null
+    },
+    {
+      "kind": "transition",
+      "at": "2026-12-03T08:20:51.180Z",
+      "monotonicMs": 7769.9985,
+      "command_id": "b9421a76-c008-4306-9af2-dbe5bc0eebb7",
+      "created_at": "2026-12-03T08:20:48.864Z",
+      "updated_at": "2026-12-03T08:20:48.864Z",
+      "command_status": "queued",
+      "failure_reason": null,
+      "outbox_status": "pending",
+      "published_at": null,
+      "attempts": 0,
+      "attempt_at": "2026-12-03T08:20:51.124Z",
+      "attempt_result": null
+    },
+    {
+      "kind": "request_plus_3_seconds",
+      "at": "2026-12-03T08:20:51.779Z",
+      "monotonicMs": 8369.2744,
+      "command_id": "b9421a76-c008-4306-9af2-dbe5bc0eebb7",
+      "created_at": "2026-12-03T08:20:48.864Z",
+      "updated_at": "2026-12-03T08:20:48.864Z",
+      "command_status": "queued",
+      "failure_reason": null,
+      "outbox_status": "pending",
+      "published_at": null,
+      "attempts": 0,
+      "attempt_at": "2026-12-03T08:20:51.124Z",
+      "attempt_result": null
+    }
+  ],
+  "errors": [],
+  "command_id": "b9421a76-c008-4306-9af2-dbe5bc0eebb7"
+}

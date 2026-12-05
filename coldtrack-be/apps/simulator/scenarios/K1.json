@@ -1,0 +1,51 @@
+{
+  "id": "K1",
+  "seed": 3701,
+  "description": "Auto hysteresis and 45-second guard",
+  "actions": [
+    {
+      "at": 0,
+      "observe": {
+        "temperature": -17
+      },
+      "sample": true
+    },
+    {
+      "at": 44999,
+      "expect": {
+        "relay": "off"
+      }
+    },
+    {
+      "at": 45000,
+      "sample": true,
+      "expect": {
+        "relay": "on"
+      }
+    },
+    {
+      "at": 60000,
+      "observe": {
+        "temperature": -23
+      },
+      "sample": true
+    },
+    {
+      "at": 89999,
+      "expect": {
+        "relay": "on"
+      }
+    },
+    {
+      "at": 90000,
+      "sample": true,
+      "expect": {
+        "relay": "off"
+      }
+    }
+  ],
+  "expectations": [
+    "telemetry relay on at 45s and off at 90s",
+    "Every real relay transition is >=45s apart"
+  ]
+}

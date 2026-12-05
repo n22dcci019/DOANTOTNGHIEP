@@ -74,7 +74,42 @@ services:
     build:
       context: .
       target: publisher
+  simulator:
+    <<: *app
+    build:
+      context: .
+      target: simulator
+    env_file: ./secrets/devices/SIM-01.env
+    environment:
+      MQTT_URL: mqtts://mosquitto:8883
+      MQTT_CA_FILE: /run/mqtt/ca.crt
+      SIMULATOR_DATA_DIR: /data
+    volumes:
+      - ./infra/mosquitto/certs/ca.crt:/run/mqtt/ca.crt:ro
+      - simulator-01:/data
+  simulator-02:
+    extends: simulator
+    env_file: !override [./secrets/devices/SIM-02.env]
+    volumes: !override
+      - ./infra/mosquitto/certs/ca.crt:/run/mqtt/ca.crt:ro
+      - simulator-02:/data
+  simulator-03:
+    extends: simulator
+    env_file: !override [./secrets/devices/SIM-03.env]
+    volumes: !override
+      - ./infra/mosquitto/certs/ca.crt:/run/mqtt/ca.crt:ro
+      - simulator-03:/data
+  simulator-04:
+    extends: simulator
+    env_file: !override [./secrets/devices/SIM-04.env]
+    volumes: !override
+      - ./infra/mosquitto/certs/ca.crt:/run/mqtt/ca.crt:ro
+      - simulator-04:/data
 volumes:
   mqtt-data:
+  simulator-01:
+  simulator-02:
+  simulator-03:
+  simulator-04:
 networks:
   tls-test:

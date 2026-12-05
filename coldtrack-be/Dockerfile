@@ -23,3 +23,9 @@ CMD ["node", "dist/apps/ingest/src/main.js"]
 
 FROM runtime AS publisher
 CMD ["node", "dist/apps/worker/src/main.js"]
+
+FROM runtime AS simulator
+USER root
+RUN mkdir -p /data && chown node:node /data
+USER node
+CMD ["node", "dist/apps/simulator/src/main.js"]

@@ -1,0 +1,45 @@
+{
+  "id": "K4",
+  "seed": 3704,
+  "description": "Network outage leaves local control and journal working",
+  "actions": [
+    {
+      "at": 0,
+      "sample": true
+    },
+    {
+      "at": 1000,
+      "network": false,
+      "observe": {
+        "temperature": -17
+      }
+    },
+    {
+      "at": 30000,
+      "sample": true
+    },
+    {
+      "at": 45000,
+      "sample": true,
+      "expect": {
+        "relay": "on"
+      }
+    },
+    {
+      "at": 60000,
+      "sample": true
+    },
+    {
+      "at": 90000,
+      "network": true
+    },
+    {
+      "at": 90001,
+      "sample": true
+    }
+  ],
+  "expectations": [
+    "Offline samples have immutable is_backfill=true",
+    "Same message IDs on replay; no duplicates; latest does not regress"
+  ]
+}

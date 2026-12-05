@@ -1,0 +1,18 @@
+{
+  "id": "K10",
+  "seed": 3710,
+  "description": "Unknown time stays unknown",
+  "actions": [
+    {
+      "at": 0,
+      "observe": {
+        "timeGood": false
+      },
+      "sample": true
+    }
+  ],
+  "expectations": [
+    "time_source/time_quality unknown and measured_at_device null in DB",
+    "last_fresh_sample_at is not refreshed"
+  ]
+}

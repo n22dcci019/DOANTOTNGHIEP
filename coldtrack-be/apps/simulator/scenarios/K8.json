@@ -1,0 +1,43 @@
+{
+  "id": "K8",
+  "seed": 3708,
+  "description": "Persist config 28 and reject 27",
+  "actions": [
+    {
+      "at": 0,
+      "command": {
+        "type": "set_target_range",
+        "config_version_no": 28,
+        "target_min": -22,
+        "target_max": -18,
+        "key": "config-28"
+      }
+    },
+    {
+      "at": 0,
+      "command": {
+        "type": "set_target_range",
+        "config_version_no": 27,
+        "target_min": -22,
+        "target_max": -18,
+        "key": "config-27"
+      },
+      "expect": {
+        "config": 28
+      }
+    },
+    {
+      "at": 0,
+      "reboot": true,
+      "expect": {
+        "config": 28,
+        "mode": "auto"
+      },
+      "sample": true
+    }
+  ],
+  "expectations": [
+    "config 28 applied; 27 rejected stale_config_version",
+    "Reboot preserves 28"
+  ]
+}

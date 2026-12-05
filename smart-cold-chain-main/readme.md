@@ -1,4 +1,4 @@
-# Cold-chain ESP32 firmware (ESP32 + MQTT)
+# Cold-chain ESP32 firmware (phần 1: ESP32 + MQTT)
 
 ## 1. Chạy Mosquitto
 ```bash

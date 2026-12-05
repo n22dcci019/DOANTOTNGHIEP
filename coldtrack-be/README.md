@@ -1034,3 +1034,45 @@ fixture SQL là dữ liệu mô phỏng, không phải bằng chứng thiết b�
 bao gồm quyền, idempotence migration/API, 20 lượt đồng thời và chu kỳ 60 giây.
 Giới hạn: ngưỡng 95%/300 giây là lựa chọn đồ án; chưa có API đọc đánh giá riêng,
 chưa realtime; không phân tích backfill để tự tạo cảnh báo lịch sử ở bước này.
+# Simulator (3.7)
+
+Simulator chỉ nhận SIM-01 đến SIM-04 và TLS MQTT. Chạy bốn process riêng:
+`docker compose up -d --build simulator simulator-02 simulator-03 simulator-04`.
+Mỗi service chỉ dùng env_file của thiết bị tương ứng, CA chỉ đọc và volume
+simulator-01/02/03/04 riêng tại /data. Volume giữ session_seq, cấu hình và ACK
+qua restart/recreate container; không xóa volume khi muốn giữ phiên thiết bị.
+Không kết nối hoặc phát lệnh vào nhánh CT-001.
+
+Lệnh host `npm run dev:simulator` cần DEVICE_CODE, DEVICE_PASSWORD, MQTT_URL,
+MQTT_CA_FILE và tùy chọn SIMULATOR_DATA_DIR (mặc định simulator-data, đã ignore).
+Không đưa các file dữ liệu này vào secrets hay Git. Không chạy hai process
+cùng thiết bị trên cùng thư mục dữ liệu. Default phát mẫu 30 giây, kiểm tra
+điều khiển mỗi 100ms độc lập việc kết nối/publish, reconnect backoff 1..30 giây.
+
+Journal là WAL append-only fsync trước publish, lưu nguyên chuỗi JSON đầy đủ.
+is_backfill được chốt khi tạo mẫu: offline=true, online=false. Retry dùng đúng
+byte đã lưu kể cả khi live bị mất sync-ack; không đổi is_backfill sau reconnect.
+Chỉ sync-ack đúng device/kind/message_id mới tạo tombstone xác nhận; MQTT PUBACK
+không xóa mẫu. Tombstone giữ trên đĩa, pending chỉ gồm bản ghi chưa xác nhận;
+chưa có compaction/retention. File hỏng làm startup thất bại, không giả dữ liệu mới.
+
+Session_seq tăng và ghi bền sau mỗi kết nối thành công, trước online. Mỗi lần
+kết nối có connection_id mới và Last Will offline riêng. Reboot tạo boot mới,
+sequence bắt đầu lại, giữ session_seq/config/ACK; về auto và guard 45 giây.
+Config và ACK được ghi bằng file tạm + fsync + rename trước khi gửi ACK.
+
+K1–K10 nằm trong apps/simulator/scenarios, mỗi file có seed cố định, timeline
+và kỳ vọng. Scenario runner nhận clock và adapter gửi lệnh; integration dùng
+API thật cho budget K5/K6 và MQTT thật cho các lệnh điều khiển được ghi fixture
+SQL. Clock ảo tăng theo bước một giây cho điều khiển; clock máy chủ không bị sửa.
+K7 dùng giờ đo cũ có kiểm soát trên thiết bị chưa có mẫu tươi để kiểm tra mất tín
+hiệu với worker thật, không đổi đồng hồ DB. Fixture SQL không phải dữ liệu thật.
+
+`npm run test:simulator` reset 17 migration, seed/provision/sync/restart broker,
+khởi động ingest/worker/API thật rồi chạy K1–K10 và các kiểm tra journal/ACK/TLS.
+`test/simulator.test.ts` dùng clock ảo để kiểm tra từng module. Integration có
+ca đồng hồ thật đo guard 45 giây và hạn nhận 30 giây, dung sai ±2 giây.
+
+Giới hạn: đây là mô hình nhiệt/firmware giả lập, relay_state không chứng minh
+máy nén vật lý. Simulator và clock ảo tuyệt đối không thay nghiệm thu F4.
+

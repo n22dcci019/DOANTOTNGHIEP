@@ -1,0 +1,113 @@
+{
+  "events": [
+    {
+      "event": "api_request_received",
+      "at": "2026-12-03T08:22:22.212Z",
+      "monotonicMs": 8397.5691
+    },
+    {
+      "event": "worker_spawn",
+      "at": "2026-12-03T08:22:22.844Z",
+      "monotonicMs": 9026.5777
+    },
+    {
+      "event": "worker_publish_attempt",
+      "at": "2026-12-03T08:22:23.648Z",
+      "monotonicMs": 9830.346,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "attempt_no": 1
+    },
+    {
+      "event": "sim01_subscriber_received",
+      "at": "2026-12-03T08:22:24.120Z",
+      "monotonicMs": 10302.5214,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7"
+    },
+    {
+      "event": "worker_published",
+      "at": "2026-12-03T08:22:24.135Z",
+      "monotonicMs": 10317.3414,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "attempt_no": 1
+    }
+  ],
+  "snapshots": [
+    {
+      "kind": "transition",
+      "at": "2026-12-03T08:22:22.829Z",
+      "monotonicMs": 9011.5877,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "created_at": "2026-12-03T08:22:22.469Z",
+      "updated_at": "2026-12-03T08:22:22.469Z",
+      "command_status": "queued",
+      "failure_reason": null,
+      "outbox_status": "pending",
+      "published_at": null,
+      "attempts": 0,
+      "attempt_at": null,
+      "attempt_result": null
+    },
+    {
+      "kind": "transition",
+      "at": "2026-12-03T08:22:23.747Z",
+      "monotonicMs": 9929.5409,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "created_at": "2026-12-03T08:22:22.469Z",
+      "updated_at": "2026-12-03T08:22:22.469Z",
+      "command_status": "queued",
+      "failure_reason": null,
+      "outbox_status": "pending",
+      "published_at": null,
+      "attempts": 0,
+      "attempt_at": "2026-12-03T08:22:23.638Z",
+      "attempt_result": null
+    },
+    {
+      "kind": "transition",
+      "at": "2026-12-03T08:22:24.200Z",
+      "monotonicMs": 10382.7456,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "created_at": "2026-12-03T08:22:22.469Z",
+      "updated_at": "2026-12-03T08:22:24.137Z",
+      "command_status": "sent",
+      "failure_reason": null,
+      "outbox_status": "published",
+      "published_at": "2026-12-03T08:22:24.141Z",
+      "attempts": 1,
+      "attempt_at": "2026-12-03T08:22:23.638Z",
+      "attempt_result": "published"
+    },
+    {
+      "kind": "transition",
+      "at": "2026-12-03T08:22:24.310Z",
+      "monotonicMs": 10492.3699,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "created_at": "2026-12-03T08:22:22.469Z",
+      "updated_at": "2026-12-03T08:22:24.137Z",
+      "command_status": "failed",
+      "failure_reason": "internal_error",
+      "outbox_status": "published",
+      "published_at": "2026-12-03T08:22:24.141Z",
+      "attempts": 1,
+      "attempt_at": "2026-12-03T08:22:23.638Z",
+      "attempt_result": "published"
+    },
+    {
+      "kind": "request_plus_3_seconds",
+      "at": "2026-12-03T08:22:25.246Z",
+      "monotonicMs": 11428.957,
+      "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7",
+      "created_at": "2026-12-03T08:22:22.469Z",
+      "updated_at": "2026-12-03T08:22:24.137Z",
+      "command_status": "failed",
+      "failure_reason": "internal_error",
+      "outbox_status": "published",
+      "published_at": "2026-12-03T08:22:24.141Z",
+      "attempts": 1,
+      "attempt_at": "2026-12-03T08:22:23.638Z",
+      "attempt_result": "published"
+    }
+  ],
+  "errors": [],
+  "command_id": "455af5fe-e9e7-401d-b2c8-a9a6896d68c7"
+}

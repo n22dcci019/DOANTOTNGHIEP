@@ -1,0 +1,13 @@
+{
+    "at":  "2026-12-03T08:22:38.6339591+00:00",
+    "cpu":  [
+                {
+                    "Name":  "_Total",
+                    "PercentProcessorTime":  75
+                }
+            ],
+    "memory":  {
+                   "FreePhysicalMemory":  353408,
+                   "TotalVisibleMemorySize":  8268920
+               }
+}

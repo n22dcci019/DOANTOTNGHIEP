@@ -349,19 +349,51 @@ AlertLevel evalAlert(const Reading& r, uint32_t now) {
   return lv;
 }
 
-// Điều khiển sò lạnh kiểu tỉ lệ + vùng chết. Mất cảm biến -> tắt TEC.
+// Bật/tắt có độ trễ + thời gian tối thiểu giữa 2 lần đóng ngắt. Mất cảm biến -> tắt ngay.
 uint8_t controlTEC(float t) {
-  static uint8_t duty = 0;
+  static bool on = false;
+  static uint32_t lastSwitch = 0;
+  bool want = on;
+
   if (isnan(t)) {
-    duty = 0;
+    want = false;
   } else {
     float e = t - cfg.setpoint;
-    if (e > TEC_DEADBAND)       duty = (uint8_t)constrain(TEC_MIN_DUTY + e * TEC_KP, 0, 255);
-    else if (e < -TEC_DEADBAND) duty = 0;
-    // trong vùng chết: giữ nguyên duty
+    if (e > TEC_DEADBAND)       want = true;
+    else if (e < -TEC_DEADBAND) want = false;
   }
-  ledcWrite(TEC_PWM_CH, duty);
-  return duty;
+
+  uint32_t now = millis();
+  if (want != on && (isnan(t) || lastSwitch == 0 || now - lastSwitch >= TEC_MIN_SWITCH_MS)) {
+    on = want;
+    lastSwitch = now;
+    digitalWrite(PIN_TEC, on ? RELAY_ON : RELAY_OFF);
+  }
+  return on ? 1 : 0;
+}
+
+// Cửa mở = khoảng cách > DOOR_OPEN_CM hoặc không có tiếng dội (timeout)
+bool readDoorOpen() {
+  static bool state = false;   // mặc định đang đóng
+  float d[3];
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(PIN_DOOR_TRIG, LOW);  delayMicroseconds(2);
+    digitalWrite(PIN_DOOR_TRIG, HIGH); delayMicroseconds(10);
+    digitalWrite(PIN_DOOR_TRIG, LOW);
+    long us = pulseIn(PIN_DOOR_ECHO, HIGH, 25000);
+    d[i] = us ? us * 0.0343f / 2.0f : 999.0f;
+    delay(20);
+  }
+  // lấy trung vị của 3 lần đo để lọc nhiễu
+  if (d[0] > d[1]) { float t = d[0]; d[0] = d[1]; d[1] = t; }
+  if (d[1] > d[2]) { float t = d[1]; d[1] = d[2]; d[2] = t; }
+  if (d[0] > d[1]) { float t = d[0]; d[0] = d[1]; d[1] = t; }
+  float med = d[1];
+
+  // vùng đệm ±2cm để không nhấp nháy quanh ngưỡng
+  if (med > DOOR_OPEN_CM + 2) state = true;
+  else if (med < DOOR_OPEN_CM - 2) state = false;
+  return state;
 }
 
 void sampleAndQueue(uint32_t now) {
@@ -370,7 +402,7 @@ void sampleAndQueue(uint32_t now) {
   r.temp = (t == DEVICE_DISCONNECTED_C || t < -55 || t > 125) ? NAN : t;
   float h = dht.readHumidity();
   r.hum = isnan(h) ? NAN : h;
-  r.door = (digitalRead(PIN_DOOR) != DOOR_CLOSED_LEVEL);
+  r.door = readDoorOpen();
   r.gpsFix = gps.location.isValid() && gps.location.age() < 5000;
   if (r.gpsFix) {
     r.lat = gps.location.lat();
@@ -392,12 +424,12 @@ static bool convPending = false;
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_DOOR, INPUT_PULLUP);
+  pinMode(PIN_DOOR_TRIG, OUTPUT);
+  pinMode(PIN_DOOR_ECHO, INPUT);
   pinMode(PIN_LED, OUTPUT);
 
-  ledcSetup(TEC_PWM_CH, 1000, 8);
-  ledcAttachPin(PIN_TEC, TEC_PWM_CH);
-  ledcWrite(TEC_PWM_CH, 0);
+  digitalWrite(PIN_TEC, RELAY_OFF);
+  pinMode(PIN_TEC, OUTPUT);
 
   loadConfig();
 

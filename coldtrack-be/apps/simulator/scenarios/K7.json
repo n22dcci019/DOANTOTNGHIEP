@@ -1,0 +1,19 @@
+{
+  "id": "K7",
+  "seed": 3707,
+  "description": "Online keepalive with old measurements",
+  "actions": [
+    {
+      "at": 0,
+      "sample": true
+    },
+    {
+      "at": 301000,
+      "note": "No sample or new status; keep MQTT connection alive"
+    }
+  ],
+  "expectations": [
+    "Retained online does not change last_fresh_sample_at",
+    "With aged measurement fixture connection_lost opens; no new sensor freshness"
+  ]
+}

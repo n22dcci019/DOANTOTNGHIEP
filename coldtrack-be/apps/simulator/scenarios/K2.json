@@ -1,0 +1,62 @@
+{
+  "id": "K2",
+  "seed": 3702,
+  "description": "Overheat cancels manual off after guard",
+  "actions": [
+    {
+      "at": 0,
+      "observe": {
+        "temperature": -17
+      }
+    },
+    {
+      "at": 45000,
+      "sample": true,
+      "expect": {
+        "relay": "on"
+      }
+    },
+    {
+      "at": 90000,
+      "observe": {
+        "temperature": -20
+      },
+      "command": {
+        "type": "set_relay_manual",
+        "state": "off",
+        "duration_seconds": 600,
+        "key": "off"
+      },
+      "sample": true,
+      "expect": {
+        "relay": "off",
+        "mode": "manual"
+      }
+    },
+    {
+      "at": 90001,
+      "observe": {
+        "temperature": -17
+      }
+    },
+    {
+      "at": 134999,
+      "expect": {
+        "relay": "off",
+        "mode": "manual"
+      }
+    },
+    {
+      "at": 135000,
+      "sample": true,
+      "expect": {
+        "relay": "on",
+        "mode": "auto"
+      }
+    }
+  ],
+  "expectations": [
+    "applied off ACK",
+    "Overheat relay on after 45s; manual_expires_at null"
+  ]
+}

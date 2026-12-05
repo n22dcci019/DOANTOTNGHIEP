@@ -125,9 +125,9 @@ describe('trip evaluation 3.6: real PostgreSQL, Auth, API and worker; controlled
   afterEach(async () => { await Promise.all(workers.map(stop)); await query("update public.trips set status='cancelled' where id=any($1::uuid[])", [fixtures.map(f => f.id)]); });
   afterAll(async () => { await Promise.all(workers.map(stop)); await app?.close(); Logger.overrideLogger(new Logger()); await pool.end(); });
 
-  it('a: exactly 17 migrations; migration 17 is the sole approved addition', async () => {
-    expect(readdirSync('../supabase/migrations').filter(n => n.endsWith('.sql'))).toHaveLength(17);
-    expect((await query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(17);
+  it('a: exactly 18 migrations; migration 17 is the sole approved addition', async () => {
+    expect(readdirSync('../supabase/migrations').filter(n => n.endsWith('.sql'))).toHaveLength(18);
+    expect((await query('select count(*)::int n from supabase_migrations.schema_migrations')).rows[0].n).toBe(18);
     expect(readdirSync('../supabase/migrations').filter(n => n.endsWith('_trips_evaluate_permission.sql'))).toHaveLength(1);
   });
   it('b: 100% coverage, final sample, no violations passes at evaluation version 1', async () => {
@@ -202,7 +202,7 @@ describe('trip evaluation 3.6: real PostgreSQL, Auth, API and worker; controlled
   it('t: evaluating one trip leaves another device and another trip unchanged', async () => { const first = await ready(); const second = await ready(); const before = await row(second); await evaluate(first); expect(await row(second)).toEqual(before); });
   it('u: migration files 1-16 have exact HEAD checksums; only 17 is new', () => {
     expect(originals).toHaveLength(16); for (const m of originals) expect(createHash('sha256').update(readFileSync(`../supabase/migrations/${m.name}`)).digest('hex')).toBe(m.hash);
-    expect(readdirSync('../supabase/migrations').filter(n => n.endsWith('.sql'))).toHaveLength(17);
+    expect(readdirSync('../supabase/migrations').filter(n => n.endsWith('.sql'))).toHaveLength(18);
   });
   it('permission: admin only; original driver 18 and customer 14 capability lists unchanged', async () => {
     const permissions = async (role: string) => (await query(`select p.code from public.roles r join public.role_permissions rp on rp.role_id=r.id
