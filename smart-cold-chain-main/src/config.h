@@ -7,8 +7,8 @@
 // 0 = WiFi (dev/demo)   1 = 4G qua module SIM7600 (TinyGSM)
 #define NET_MODE 0
 
-#define WIFI_SSID "COFFEE GARDEN"
-#define WIFI_PASS "0907305307"
+#define WIFI_SSID "PMUC"
+#define WIFI_PASS "PMUCPMUC"
 
 #define APN "v-internet"          // Viettel: v-internet | Vinaphone: m3-world | Mobifone: m-wap
 
@@ -51,7 +51,11 @@
 // ===================== CHÂN GPIO (ESP32 DevKit V1) =====================
 #define PIN_DS18B20   4    // DS18B20 + trở kéo 4.7k lên 3V3
 #define PIN_DHT       27   // DHT22
+<<<<<<< HEAD
 #define PIN_DOOR_TRIG  13
+=======
+#define PIN_DOOR_TRIG  12     
+>>>>>>> 186107030cd536af9faf4bfb0409ecda9e0a468a
 #define PIN_DOOR_ECHO  34
 #define DOOR_OPEN_CM   15   // xa hơn mức này = cửa mở (chỉnh theo vị trí gắn)
 #define PIN_TEC       32   // gate MOSFET (IRLZ44N...) điều khiển sò lạnh
@@ -63,7 +67,7 @@
 #define PIN_SIM_RX    26   // ESP32 RX  <- SIM7600 TXD
 #define PIN_SIM_TX    25   // ESP32 TX  -> SIM7600 RXD
 
-#define PIN_SD_CS     5
-#define PIN_SD_SCK    18
-#define PIN_SD_MISO   19
+#define PIN_SD_CS     18
+#define PIN_SD_SCK    19
+#define PIN_SD_MISO   5
 #define PIN_SD_MOSI   23
