@@ -51,23 +51,19 @@
 // ===================== CHÂN GPIO (ESP32 DevKit V1) =====================
 #define PIN_DS18B20   4    // DS18B20 + trở kéo 4.7k lên 3V3
 #define PIN_DHT       27   // DHT22
-<<<<<<< HEAD
-#define PIN_DOOR_TRIG  13
-=======
-#define PIN_DOOR_TRIG  12     
->>>>>>> 186107030cd536af9faf4bfb0409ecda9e0a468a
+#define PIN_DOOR_TRIG  12    
 #define PIN_DOOR_ECHO  34
 #define DOOR_OPEN_CM   15   // xa hơn mức này = cửa mở (chỉnh theo vị trí gắn)
 #define PIN_TEC       32   // gate MOSFET (IRLZ44N...) điều khiển sò lạnh
 #define PIN_LED       2
 
-#define PIN_GPS_RX    16   // ESP32 RX  <- NEO-6M TX
-#define PIN_GPS_TX    17   // ESP32 TX  -> NEO-6M RX
+#define PIN_GPS_RX    26   // ESP32 RX  <- NEO-6M TX
+#define PIN_GPS_TX    27 // ESP32 TX  -> NEO-6M RX
 
-#define PIN_SIM_RX    26   // ESP32 RX  <- SIM7600 TXD
-#define PIN_SIM_TX    25   // ESP32 TX  -> SIM7600 RXD
+#define PIN_SIM_RX    16   // ESP32 RX  <- SIM7600 TXD
+#define PIN_SIM_TX    17   // ESP32 TX  -> SIM7600 RXD
 
 #define PIN_SD_CS     18
 #define PIN_SD_SCK    19
-#define PIN_SD_MISO   5
+#define PIN_SD_MISO   5  
 #define PIN_SD_MOSI   23
