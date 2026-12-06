@@ -408,6 +408,7 @@ bool readDoorOpen() {
   if (med > DOOR_OPEN_CM + 2) state = true;
   else if (med < DOOR_OPEN_CM - 2) state = false;
   return state;
+
 }
 
 void sampleAndQueue(uint32_t now) {
