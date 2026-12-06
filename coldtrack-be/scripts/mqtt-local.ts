@@ -7,17 +7,28 @@ import { parse } from 'dotenv';
 import pg from 'pg';
 import { hashMosquittoCredential, matchesMosquittoHash } from '../libs/credentials/mosquitto-hash.js';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+export const root = fileURLToPath(new URL('../', import.meta.url));
 export const services = ['svc-ingest', 'svc-publisher'] as const;
-const config = join(root, 'infra/mosquitto/config');
 export function assertSim(code: string) {
   if (!['SIM-01', 'SIM-02', 'SIM-03', 'SIM-04'].includes(code)) throw new Error('Unexpected simulated device username');
 }
 
-export function secretPath(user: string) {
-  if ((services as readonly string[]).includes(user)) return join(root, 'secrets/services', user + '.env');
-  assertSim(user);
-  return join(root, 'secrets/devices', user + '.env');
+export function assertDeviceCode(code: string) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(code) || /^svc-/i.test(code)
+      || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(code)) throw new Error('Invalid device username');
+  if (/^SIM-/i.test(code)) assertSim(code);
+}
+
+export function assertDeviceIdentity(code: string, simulated: boolean) {
+  assertDeviceCode(code);
+  if (simulated) assertSim(code);
+  else if (/^SIM-/i.test(code)) throw new Error('Real devices cannot use simulated usernames');
+}
+
+export function secretPath(user: string, directory = root) {
+  if ((services as readonly string[]).includes(user)) return join(directory, 'secrets/services', user + '.env');
+  assertDeviceCode(user);
+  return join(directory, 'secrets/devices', user + '.env');
 }
 
 export function secureDirectory(folder: string) {
@@ -59,15 +70,14 @@ export function readSecret(user: string, path = secretPath(user)): string {
   return password;
 }
 
-export async function runLocal(flag: string, work: (db: pg.Client, enabled: boolean) => Promise<void>) {
+export async function runLocal(flag: string, work: (db: pg.Client, enabled: boolean) => Promise<void>, args = process.argv.slice(2)) {
   let client: pg.Client | undefined;
   try {
-    const args = process.argv.slice(2);
     if (args.length > 1 || (args.length && args[0] !== flag)) throw new Error(`Only ${flag} is supported`);
     const rootEnv = join(root, '../.env');
     const url = new URL(process.env.DATABASE_URL ?? (existsSync(rootEnv) ? parse(readFileSync(rootEnv)).DATABASE_URL : ''));
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-        || url.port !== '54322' || url.pathname !== '/postgres') throw new Error('Expected the local DoAnTotNghiep database');
+        || url.port !== '54322' || url.pathname !== '/postgres' || url.search || url.hash) throw new Error('Expected the local DoAnTotNghiep database without URL options');
     client = new pg.Client({ connectionString: url.href, connectionTimeoutMillis: 5000 });
     await client.connect();
     // All three commands share one session lock, including file replacement and optional restart.
@@ -83,32 +93,35 @@ export async function runLocal(flag: string, work: (db: pg.Client, enabled: bool
   }
 }
 
-type Entry = { username: string; hash: string };
+type Entry = { username: string; hash: string; is_simulated?: boolean };
 const rule = (access: string, code: string, topic: string) => `topic ${access} devices/${code}/${topic}`;
 
-export async function syncBroker(db: pg.Client, bootstrap = false) {
-  const devices = (await db.query<Entry>(`select d.device_code as username, c.credential_hash as hash
+export async function syncBroker(db: pg.Client, bootstrap = false, directory = root) {
+  const config = join(directory, 'infra/mosquitto/config');
+  const devices = (await db.query<Entry>(`select d.device_code as username, c.credential_hash as hash, d.is_simulated
     from public.device_credentials c join public.devices d on d.id = c.device_id
     where c.active and c.revoked_at is null order by d.device_code`)).rows;
   const codes = devices.map(row => row.username);
-  codes.forEach(assertSim);
+  devices.forEach(d => assertDeviceIdentity(d.username, d.is_simulated === true));
+  if (new Set(codes.map(c => c.toLowerCase())).size !== codes.length) throw new Error('Duplicate or case-colliding active device credentials');
   const passwdPath = join(config, 'passwd');
   const previous = existsSync(passwdPath) ? readFileSync(passwdPath, 'utf8') : '';
   const oldHashes = new Map(previous.trim().split(/\r?\n/).map(line => line.split(':') as [string, string]));
   const entries = [...devices];
   for (const name of services) {
-    if (bootstrap && !oldHashes.has(name) && !existsSync(secretPath(name))) continue;
-    const password = readSecret(name);
+    if (bootstrap && !oldHashes.has(name) && !existsSync(secretPath(name, directory))) continue;
+    const password = readSecret(name, secretPath(name, directory));
     const old = oldHashes.get(name);
     const hash = old && await matchesMosquittoHash(password, old) ? old : await hashMosquittoCredential(password);
     entries.push({ username: name, hash });
   }
-  const blocks = codes.map(code => [`user ${code}`,
+  const blocks = devices.map(({ username: code, is_simulated }) => [`user ${code}`,
     ...['telemetry', 'events', 'status', 'command-acks'].map(topic => rule('write', code, topic)),
-    ...['commands', 'sync-acks'].map(topic => rule('read', code, topic))]);
+    ...(is_simulated ? ['commands', 'sync-acks'] : ['sync-acks']).map(topic => rule('read', code, topic))]);
   blocks.push(['user svc-ingest', ...['telemetry', 'events', 'status', 'command-acks'].map(t => rule('read', '+', t)),
     ...codes.map(code => rule('write', code, 'sync-acks'))]);
-  blocks.push(['user svc-publisher', rule('read', '+', 'command-acks'), ...codes.map(code => rule('write', code, 'commands'))]);
+  blocks.push(['user svc-publisher', rule('read', '+', 'command-acks'),
+    ...devices.filter(d => d.is_simulated).map(d => rule('write', d.username, 'commands'))]);
   const acl = blocks.map(block => block.join('\n')).join('\n\n') + '\n';
   const names = [...acl.matchAll(/^user (.*)$/gm)].map(match => match[1]);
   const allowed = new Set([...codes, ...services]);
@@ -117,6 +130,7 @@ export async function syncBroker(db: pg.Client, bootstrap = false) {
     throw new Error('Invalid generated broker ACL or password file');
   }
   const passwd = entries.map(e => `${e.username}:${e.hash}\n`).join('');
+  mkdirSync(config, { recursive: true, mode: 0o700 });
   // The broker reads these files on controlled restart. Install the restrictive ACL first.
   atomicWrite(join(config, 'acl'), acl, 0o644);
   atomicWrite(passwdPath, passwd, 0o640);

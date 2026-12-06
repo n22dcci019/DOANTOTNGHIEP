@@ -756,9 +756,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/compose.yaml": {
-    "mtime": 1796195172.3163128,
-    "seen": 1796196281.7999852,
-    "ast_hash": "1f2543891e39237d90d03e5db5546266",
+    "mtime": 1796463602.9608767,
+    "seen": 1796463728.6434047,
+    "ast_hash": "abc682d1a93f0d10ea1babb5a7ef1d98",
     "semantic_hash": ""
   },
   "coldtrack-be/libs/platform/bootstrap.ts": {
@@ -780,9 +780,9 @@
     "semantic_hash": ""
   },
   "coldtrack-be/package.json": {
-    "mtime": 1796275608.8892243,
-    "seen": 1796275780.7109246,
-    "ast_hash": "e602cb9127aa0e98aa0dad2220d39011",
+    "mtime": 1796460257.7972465,
+    "seen": 1796460714.178452,
+    "ast_hash": "fee520d60e776566e94342a67804f76c",
     "semantic_hash": ""
   },
   "coldtrack-be/scripts/configure-local.mjs": {
@@ -1044,15 +1044,15 @@
     "semantic_hash": ""
   },
   "coldtrack-be/scripts/mqtt-local.ts": {
-    "mtime": 1795762976.149595,
-    "seen": 1795763191.3670292,
-    "ast_hash": "368b0c0479ee0bf9f8421c32e8d10bd3",
+    "mtime": 1796460524.397392,
+    "seen": 1796460714.1790988,
+    "ast_hash": "e7ceb720c75f63a619ace83f15c21d14",
     "semantic_hash": ""
   },
   "coldtrack-be/scripts/provision-device-credentials.ts": {
-    "mtime": 1795686494.621612,
-    "seen": 1795762636.9873881,
-    "ast_hash": "ba360d58e4df352f5dda0f2a6ec0e73b",
+    "mtime": 1796460130.6337547,
+    "seen": 1796460714.1791058,
+    "ast_hash": "e7d86365654d529371323335ea5b2c6f",
     "semantic_hash": ""
   },
   "coldtrack-be/scripts/provision-service-credentials.ts": {
@@ -1278,32 +1278,32 @@
     "semantic_hash": ""
   },
   "smart-cold-chain-main/.vscode/extensions.json": {
-    "mtime": 1796208344.0,
-    "seen": 1796275780.7534657,
-    "ast_hash": "271e65ec0f2fcc8a13ad8bda72704cff",
+    "mtime": 1796539236.9534285,
+    "seen": 1796539522.3983517,
+    "ast_hash": "b4fe65422789c169a6e60ad8eeb1d8c6",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/docker compose.yml": {
-    "mtime": 1796208344.0,
-    "seen": 1796275780.7534738,
+    "mtime": 1796288601.0,
+    "seen": 1796454350.3025868,
     "ast_hash": "700ea9a0bbf2166b894bdd1033dc1250",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/src/config.h": {
-    "mtime": 1796208344.0,
-    "seen": 1796275780.7534804,
-    "ast_hash": "e12eff92c51a47626d921d443999c0ce",
+    "mtime": 1796454233.5602841,
+    "seen": 1796454350.3025897,
+    "ast_hash": "f9f5efd765bb1a00d23cafb957873aaa",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/src/main.cpp": {
-    "mtime": 1796208344.0,
-    "seen": 1796275780.753487,
-    "ast_hash": "5aa78a09fd20968525d9f39e1adca682",
+    "mtime": 1796454233.5612848,
+    "seen": 1796454350.3025923,
+    "ast_hash": "ad51be8ed4be459f1d7dab561d2b86e3",
     "semantic_hash": ""
   },
   "smart-cold-chain-main/readme.md": {
-    "mtime": 1796208344.0,
-    "seen": 1796275780.7639635,
+    "mtime": 1796288601.0,
+    "seen": 1796454350.307199,
     "ast_hash": "0d3db0247cc65a6cf75027117a383031",
     "semantic_hash": ""
   },
@@ -1518,9 +1518,207 @@
     "semantic_hash": ""
   },
   "coldtrack-be/test/realtime.integration.test.ts": {
-    "mtime": 1796275550.2450159,
-    "seen": 1796275780.717628,
-    "ast_hash": "b7ec459399f281c390d569d48a536822",
+    "mtime": 1796283756.621286,
+    "seen": 1796454350.2755861,
+    "ast_hash": "cd9fbbdd1f9f21fb9fbf046060b61629",
+    "semantic_hash": ""
+  },
+  ".vscode/extensions.json": {
+    "mtime": 1796451225.1585941,
+    "seen": 1796454350.23628,
+    "ast_hash": "b4fe65422789c169a6e60ad8eeb1d8c6",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/.publisher-bc-five-timelines.json": {
+    "mtime": 1796286221.2146156,
+    "seen": 1796454350.237087,
+    "ast_hash": "05e5468465d13a5598f78e6af301eb95",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/.publisher-bc-load-sample.json": {
+    "mtime": 1796286166.8726165,
+    "seen": 1796454350.2370944,
+    "ast_hash": "41671c16222af829c5bf959dc4433fa8",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/.publisher-bc-runs.json": {
+    "mtime": 1796285981.5039668,
+    "seen": 1796454350.2371004,
+    "ast_hash": "3ab6c394036739966a99e6741b464266",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/.publisher-bc-timeline-failure.json": {
+    "mtime": 1796286052.3494196,
+    "seen": 1796454350.2371058,
+    "ast_hash": "d9576020a5bb3a917e2d55abf974bd13",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/.publisher-bc-timeline.json": {
+    "mtime": 1796286145.8279755,
+    "seen": 1796454350.2371116,
+    "ast_hash": "367fbe8e9f2ce64f7a500421c6f6c538",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/src/wifi_test.cpp": {
+    "mtime": 1796454327.1328802,
+    "seen": 1796454350.3025951,
+    "ast_hash": "0042505776c442a9f60f3f155da76c13",
+    "semantic_hash": ""
+  },
+  "readme.md": {
+    "mtime": 1796451225.1595972,
+    "seen": 1796454350.3071744,
+    "ast_hash": "72574ba009864b65a24f2ef47fb5d98e",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/flow-current.md": {
+    "mtime": 1796367796.5723953,
+    "seen": 1796454350.307181,
+    "ast_hash": "59a0e643e093faf669b11b79da3904f7",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/hardware-bench-report.md": {
+    "mtime": 1796452645.0890617,
+    "seen": 1796454350.3071864,
+    "ast_hash": "76d06d55cf0e79634f90580de6ea8944",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/superpowers/plans/2026-12-05-wifi-test.md": {
+    "mtime": 1796454767.4589143,
+    "seen": 1796460714.334139,
+    "ast_hash": "8e34be8383ff30675688eae6d70b27e8",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/docs/real-device-inventory.json": {
+    "mtime": 1796460291.9704435,
+    "seen": 1796460714.1685994,
+    "ast_hash": "1797dae9bbbd3143a942371468d4b16b",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/scripts/device-provisioning.ts": {
+    "mtime": 1796460523.1800437,
+    "seen": 1796460714.1790907,
+    "ast_hash": "dfc9bf2091ed565c19e04ecddb71fff2",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/scripts/provision-real-device-credentials.ts": {
+    "mtime": 1796460118.9467318,
+    "seen": 1796460714.1791117,
+    "ast_hash": "da11c85a6c453fea9d396075c7e19179",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/test/real-device-provisioning.isolated.test.ts": {
+    "mtime": 1796460525.3679295,
+    "seen": 1796460714.2327027,
+    "ast_hash": "48159124a0399fd81d317344673e46f9",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/docs/superpowers/plans/2026-12-05-real-device-provisioning.md": {
+    "mtime": 1796460724.5463958,
+    "seen": 1796463728.8213108,
+    "ast_hash": "4b9c51b23fc199a00ca50f1c845ff3b8",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/wifi-test-report.md": {
+    "mtime": 1796454766.955619,
+    "seen": 1796460714.3341484,
+    "ast_hash": "3e7eedf7e12f03415b0d2d5c2dc71e6d",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/infra/mosquitto/scripts/allow-ct001-lan.ps1": {
+    "mtime": 1796463604.9339633,
+    "seen": 1796463728.6440995,
+    "ast_hash": "d26f04c8a73aac29f662bdc6b743db0d",
+    "semantic_hash": ""
+  },
+  "coldtrack-be/infra/mosquitto/scripts/undo-allow-ct001-lan.ps1": {
+    "mtime": 1796463607.1938384,
+    "seen": 1796463728.6450756,
+    "ast_hash": "50d1835c23a52fd787374e1522b88c27",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/src/mqtt_test.cpp": {
+    "mtime": 1796539210.9177608,
+    "seen": 1796539522.3993013,
+    "ast_hash": "ae1e948c06cebe241ee73bee70391417",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/src/mqtt_test_protocol.h": {
+    "mtime": 1796465549.3155127,
+    "seen": 1796466221.7687788,
+    "ast_hash": "5100248f5cb36f348466623be74d6e2d",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_protocol/check-sample.mjs": {
+    "mtime": 1796465390.1520102,
+    "seen": 1796466221.769108,
+    "ast_hash": "fe45798f204f24b93ff9b50404659962",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_protocol/check-schema.mjs": {
+    "mtime": 1796465394.802251,
+    "seen": 1796466221.7691154,
+    "ast_hash": "9f79cea3069e1a3f670f5f147cc39d03",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_protocol/protocol_test.cpp": {
+    "mtime": 1796465391.5672228,
+    "seen": 1796466221.7691216,
+    "ast_hash": "2a31362be05b6fbbb014681065fe30a5",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_protocol/sample-payloads.json": {
+    "mtime": 1796465389.3551323,
+    "seen": 1796466221.7691274,
+    "ast_hash": "3ed6ccb53a96754e90e0643204ce896e",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/superpowers/plans/2026-12-05-mqtt-test.md": {
+    "mtime": 1796466722.9504273,
+    "seen": 1796539522.4111338,
+    "ast_hash": "8a8d2c89bdf0c23681e4fc9e8fe112f9",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/mqtt-test-build.json": {
+    "mtime": 1796466720.5745797,
+    "seen": 1796539522.3987124,
+    "ast_hash": "b332bae9668ec88b49e69c4c0a7d6bc2",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/src/mqtt_test_temperature.cpp": {
+    "mtime": 1796539207.2546809,
+    "seen": 1796539522.399754,
+    "ast_hash": "2282e9489a42329e599a8dca4bc676dd",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/src/mqtt_test_temperature.h": {
+    "mtime": 1796539206.280822,
+    "seen": 1796539522.3997622,
+    "ast_hash": "ccc6cffef8e833376fdc297447a9a1f8",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_temperature/check-sample.mjs": {
+    "mtime": 1796539095.9627638,
+    "seen": 1796539522.401199,
+    "ast_hash": "c34d9fa0e4e97f8a930350d7503d03d1",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_temperature/check-schema.mjs": {
+    "mtime": 1796539097.754239,
+    "seen": 1796539522.4012058,
+    "ast_hash": "0401da52a44dfb15b79748ffb6cf5e51",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/test/mqtt_temperature/temperature_test.cpp": {
+    "mtime": 1796539096.6667178,
+    "seen": 1796539522.4012117,
+    "ast_hash": "a912e1ebec1ed50dc3c5946c8656ad90",
+    "semantic_hash": ""
+  },
+  "smart-cold-chain-main/docs/superpowers/plans/2026-12-06-mqtt-test-temp.md": {
+    "mtime": 1796539099.4840767,
+    "seen": 1796539522.4114397,
+    "ast_hash": "1d93d3469c48a648c8f31c72a7a27612",
     "semantic_hash": ""
   },
   "coldtrack-be/package-lock.json": {

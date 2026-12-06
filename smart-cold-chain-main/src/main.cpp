@@ -408,12 +408,6 @@ bool readDoorOpen() {
   if (med > DOOR_OPEN_CM + 2) state = true;
   else if (med < DOOR_OPEN_CM - 2) state = false;
   return state;
-<<<<<<< HEAD
-=======
-    
-  Serial.printf("[DOOR] %.1f cm -> %s\n", med, state ? "OPEN" : "CLOSED");
-  return state;
->>>>>>> 186107030cd536af9faf4bfb0409ecda9e0a468a
 }
 
 void sampleAndQueue(uint32_t now) {

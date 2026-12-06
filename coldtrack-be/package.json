@@ -27,6 +27,8 @@
     "db:migration": "supabase migration new --workdir ..",
     "db:seed": "tsx scripts/seed-demo.ts",
     "device:provision": "tsx scripts/provision-device-credentials.ts",
+    "device:provision:real": "tsx scripts/provision-real-device-credentials.ts",
+    "test:provision:isolated": "node -e \"if(!process.env.PROVISION_TEST_DATABASE_URL){console.error('Set PROVISION_TEST_DATABASE_URL to a disposable test database');process.exit(1)}\" && tsc -p tsconfig.test.json && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --runTestsByPath .test-dist/test/real-device-provisioning.isolated.test.js",
     "svc:provision": "tsx scripts/provision-service-credentials.ts",
     "mqtt:sync": "tsx scripts/sync-mosquitto.ts",
     "db:types": "kysely-codegen --env-file ../.env --dialect postgres --include-pattern \"public.*\" --out-file libs/database/schema.ts --log-level info",

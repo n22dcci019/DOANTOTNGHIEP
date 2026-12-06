@@ -1,0 +1,66 @@
+#pragma once
+#include <ArduinoJson.h>
+#include <cstdint>
+#include <cstring>
+
+#ifndef MQTT_TEST_BAD_TLS_NAME
+#define MQTT_TEST_BAD_TLS_NAME 0
+#endif
+static_assert(MQTT_TEST_BAD_TLS_NAME == 0 || MQTT_TEST_BAD_TLS_NAME == 1, "TLS test flag must be 0 or 1");
+
+namespace MqttTest {
+static constexpr const char *DEVICE_CODE = "CT-001";
+static constexpr const char *tlsServerName() {
+  return MQTT_TEST_BAD_TLS_NAME ? "not-mosquitto.invalid" : "mosquitto";
+}
+
+inline void buildStatus(JsonDocument &d, const char *boot, const char *connection,
+                        uint64_t sessionSequence, const char *state) {
+  d["schema_version"] = 1;
+  d["device_code"] = DEVICE_CODE;
+  d["boot_id"] = boot;
+  d["connection_id"] = connection;
+  d["connection_boot_id"] = boot;
+  d["session_seq"] = sessionSequence;
+  d["state"] = state;
+}
+
+inline void buildTelemetry(JsonDocument &d, const char *boot, const char *message,
+                           uint64_t monotonicMs, const char *utc) {
+  d["schema_version"] = 1;
+  d["device_code"] = DEVICE_CODE;
+  d["message_id"] = message;
+  d["boot_id"] = boot;
+  d["sequence_no"] = 1;
+  d["monotonic_ms"] = monotonicMs;
+  d["measured_at_device"] = utc;
+  d["time_source"] = "ntp";
+  d["time_quality"] = "good";
+  d["is_backfill"] = false;
+  d["config_version_no"] = nullptr;
+  d["temperature_c"] = nullptr;
+  d["humidity_pct"] = nullptr;
+  d["door_open"] = nullptr;
+  d["relay_state"] = "off";  // Commanded HIGH, not measured relay feedback.
+  d["control_mode"] = nullptr;
+  d["manual_expires_at"] = nullptr;
+  d["gps"]["fix"] = false;
+  d["gps"]["lat"] = nullptr;
+  d["gps"]["lng"] = nullptr;
+  d["sensor_status"]["temperature_c"] = "not_sampled";
+  d["sensor_status"]["humidity_pct"] = "not_sampled";
+  d["sensor_status"]["door_open"] = "not_sampled";
+  d["sensor_status"]["gps"] = "not_sampled";
+  d["sensor_status"]["relay_feedback"] = "not_measured";
+  d["sensor_status"]["relay_gpio"] = "GPIO32=HIGH (commanded)";
+}
+
+inline bool matchesSyncAck(const JsonDocument &d, const char *message) {
+  const char *code = d["device_code"] | "";
+  const char *kind = d["kind"] | "";
+  const char *id = d["message_id"] | "";
+  return message && message[0] && d["schema_version"].is<int>() && d["schema_version"].as<int>() == 1
+      && std::strcmp(code, DEVICE_CODE) == 0 && std::strcmp(kind, "telemetry") == 0
+      && std::strcmp(id, message) == 0;
+}
+}  // namespace MqttTest

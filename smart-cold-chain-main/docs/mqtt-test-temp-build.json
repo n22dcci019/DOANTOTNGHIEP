@@ -1,0 +1,13 @@
+{
+  "environment": "mqtt-test-temp",
+  "binary_bytes": 916672,
+  "flash_used_bytes": 910097,
+  "ram_used_bytes": 47236,
+  "sha256": "62c581832509d2771f44c170d397b502ef6448ce28eee4db164d97f8ba1f1891",
+  "application_objects": [
+    "mqtt_test.cpp.o",
+    "mqtt_test_temperature.cpp.o"
+  ],
+  "nvs_namespace": "mqtt-temp-v1",
+  "gpio_ds18b20": 4
+}

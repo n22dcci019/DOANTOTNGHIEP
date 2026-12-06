@@ -1,0 +1,48 @@
+{
+  "online": {
+    "schema_version": 1,
+    "device_code": "CT-001",
+    "boot_id": "c39b9dba-8d21-4cef-8f67-d77eaef9f286",
+    "connection_id": "a137c098-3847-4f84-b4db-d1e807fd1642",
+    "connection_boot_id": "c39b9dba-8d21-4cef-8f67-d77eaef9f286",
+    "session_seq": 1,
+    "state": "online"
+  },
+  "offline": {
+    "schema_version": 1,
+    "device_code": "CT-001",
+    "boot_id": "c39b9dba-8d21-4cef-8f67-d77eaef9f286",
+    "connection_id": "a137c098-3847-4f84-b4db-d1e807fd1642",
+    "connection_boot_id": "c39b9dba-8d21-4cef-8f67-d77eaef9f286",
+    "session_seq": 1,
+    "state": "offline"
+  },
+  "telemetry": {
+    "schema_version": 1,
+    "device_code": "CT-001",
+    "message_id": "6f1c2a9e-4f0b-4a7e-9d2a-1d3b5c7e8f90",
+    "boot_id": "c39b9dba-8d21-4cef-8f67-d77eaef9f286",
+    "sequence_no": 1,
+    "monotonic_ms": 12345,
+    "measured_at_device": "2026-12-05T00:00:00Z",
+    "time_source": "ntp",
+    "time_quality": "good",
+    "is_backfill": false,
+    "config_version_no": null,
+    "temperature_c": null,
+    "humidity_pct": null,
+    "door_open": null,
+    "relay_state": "off",
+    "control_mode": null,
+    "manual_expires_at": null,
+    "gps": { "fix": false, "lat": null, "lng": null },
+    "sensor_status": {
+      "temperature_c": "not_sampled",
+      "humidity_pct": "not_sampled",
+      "door_open": "not_sampled",
+      "gps": "not_sampled",
+      "relay_feedback": "not_measured",
+      "relay_gpio": "GPIO32=HIGH (commanded)"
+    }
+  }
+}

@@ -1,0 +1,317 @@
+[
+  {
+    "device_code": "CT-001",
+    "id": "3b43dacf-fa7d-43c2-978c-63a23314e621",
+    "status": "active",
+    "current_vehicle": "DEMO-CT-001",
+    "assignment_history": [
+      {
+        "plate": "DEMO-CT-001",
+        "from": "2026-12-03T08:06:46.820744+00:00",
+        "to": null
+      }
+    ],
+    "trips": [],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-01783681-d359-4240-924b-82b9142b3a7e",
+    "id": "01783681-d359-4240-924b-82b9142b3a7e",
+    "status": "active",
+    "current_vehicle": "RT38-d5800b6f-70cf-4a7c-9533-eabfad9a8504",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "004239f8-62de-41b2-bf5a-452bce2c50ef",
+        "status": "completed",
+        "vehicle": "RT38-d5800b6f-70cf-4a7c-9533-eabfad9a8504"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-23de5324-0123-4c92-9b69-7cabdbb879a2",
+    "id": "23de5324-0123-4c92-9b69-7cabdbb879a2",
+    "status": "active",
+    "current_vehicle": "RT38-ef16f461-64b6-46f4-abc1-cda9b637c520",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "ff205515-8ce5-4388-afde-5927c94d591b",
+        "status": "completed",
+        "vehicle": "RT38-ef16f461-64b6-46f4-abc1-cda9b637c520"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-2e134b72-f314-401e-9ae8-d3f6c79f07c1",
+    "id": "2e134b72-f314-401e-9ae8-d3f6c79f07c1",
+    "status": "active",
+    "current_vehicle": "RT38-bb564e6f-8ce5-424f-aa99-7a7a6c0a4f74",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "9ad8cbe1-271f-4357-9288-cc284957792e",
+        "status": "completed",
+        "vehicle": "RT38-bb564e6f-8ce5-424f-aa99-7a7a6c0a4f74"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-333682b8-3d0e-4c20-b7b1-efea95c8c034",
+    "id": "333682b8-3d0e-4c20-b7b1-efea95c8c034",
+    "status": "active",
+    "current_vehicle": "RT38-f701b898-2fd8-4494-bef9-c81591fc5b2a",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "4a388e25-0b64-4e15-b77e-97e55501cb8c",
+        "status": "completed",
+        "vehicle": "RT38-f701b898-2fd8-4494-bef9-c81591fc5b2a"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-351f4992-d1cf-42e4-a1cd-0a769b4fb961",
+    "id": "351f4992-d1cf-42e4-a1cd-0a769b4fb961",
+    "status": "active",
+    "current_vehicle": "RT38-7efbdc2e-59d7-40cf-851b-66699d181a96",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "d36359e7-eee9-4abf-9c58-7b1b5cd0be5a",
+        "status": "completed",
+        "vehicle": "RT38-7efbdc2e-59d7-40cf-851b-66699d181a96"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-41367281-1639-4cc5-b81c-be2e994ab291",
+    "id": "41367281-1639-4cc5-b81c-be2e994ab291",
+    "status": "active",
+    "current_vehicle": "RT38-c5f9eb99-3df9-44f6-8511-1dd05d9e6e12",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "db044dc5-189f-486d-9d36-4f2d7cc6c14a",
+        "status": "completed",
+        "vehicle": "RT38-c5f9eb99-3df9-44f6-8511-1dd05d9e6e12"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-52ef43a2-3330-40b6-81d6-ba3dbfe42d11",
+    "id": "52ef43a2-3330-40b6-81d6-ba3dbfe42d11",
+    "status": "active",
+    "current_vehicle": "RT38-218d3386-09fa-4919-a706-d8e0010a1094",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "fb5bf0e2-3b3f-40ea-9597-aaaa6612d8fc",
+        "status": "completed",
+        "vehicle": "RT38-218d3386-09fa-4919-a706-d8e0010a1094"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-53ffda83-80e5-4789-ac87-fd9d53b32bae",
+    "id": "53ffda83-80e5-4789-ac87-fd9d53b32bae",
+    "status": "active",
+    "current_vehicle": "RT38-f200245c-abab-40a7-8c36-a25e33e5ebe6",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "c1118b40-7f76-4fc0-bd13-42da0e478f15",
+        "status": "completed",
+        "vehicle": "RT38-f200245c-abab-40a7-8c36-a25e33e5ebe6"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-5a4ea9e4-cc90-42aa-8455-0345bf2780e8",
+    "id": "5a4ea9e4-cc90-42aa-8455-0345bf2780e8",
+    "status": "active",
+    "current_vehicle": "RT38-492b7480-0217-4575-9397-fddf4695becf",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "2ff86122-7415-4985-854f-cf937a956ce8",
+        "status": "completed",
+        "vehicle": "RT38-492b7480-0217-4575-9397-fddf4695becf"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-6d503db8-d814-4fad-8275-cba94b1826b6",
+    "id": "6d503db8-d814-4fad-8275-cba94b1826b6",
+    "status": "active",
+    "current_vehicle": "RT38-7b77866f-c962-4ebc-a80c-faf4dce817aa",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "0aee953a-f9a9-43ca-8ce2-d1d661f23c80",
+        "status": "completed",
+        "vehicle": "RT38-7b77866f-c962-4ebc-a80c-faf4dce817aa"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-7db7589e-b772-46b9-8267-2690abe9182a",
+    "id": "7db7589e-b772-46b9-8267-2690abe9182a",
+    "status": "active",
+    "current_vehicle": "RT38-cb70c523-bbd6-41e5-87c7-1e79e73b4b2f",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "b2d4b020-9394-4909-b094-18b8d671bee6",
+        "status": "completed",
+        "vehicle": "RT38-cb70c523-bbd6-41e5-87c7-1e79e73b4b2f"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-a46d181b-fcf4-42b5-9046-f78ef437aee9",
+    "id": "a46d181b-fcf4-42b5-9046-f78ef437aee9",
+    "status": "active",
+    "current_vehicle": "RT38-9b50b171-741a-4c6c-b6d7-85f8347f8503",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "71a573a1-6ab8-4489-887e-2510e023e37a",
+        "status": "completed",
+        "vehicle": "RT38-9b50b171-741a-4c6c-b6d7-85f8347f8503"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-aecd329f-8374-4f3f-86fa-2a3493eceeae",
+    "id": "aecd329f-8374-4f3f-86fa-2a3493eceeae",
+    "status": "active",
+    "current_vehicle": "RT38-7dd002c6-e5ed-46cd-9cf1-169d53298af8",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "5864abbc-1081-4fa7-b838-94a0135658f9",
+        "status": "completed",
+        "vehicle": "RT38-7dd002c6-e5ed-46cd-9cf1-169d53298af8"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-b3e355ba-746f-45e7-abaa-a8ad1a73dfac",
+    "id": "b3e355ba-746f-45e7-abaa-a8ad1a73dfac",
+    "status": "active",
+    "current_vehicle": "RT38-726ce4c8-75f3-437e-918e-e555af39482a",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "998d2f15-f033-4e43-b285-52e2e9edd309",
+        "status": "completed",
+        "vehicle": "RT38-726ce4c8-75f3-437e-918e-e555af39482a"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-b4d2d287-bad5-45b4-9db6-e16103b6aa53",
+    "id": "b4d2d287-bad5-45b4-9db6-e16103b6aa53",
+    "status": "active",
+    "current_vehicle": "RT38-b8b00060-eea9-4777-a2c6-4a1c5786253d",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "131d4809-ae05-4103-ab7b-746ae3686ea4",
+        "status": "completed",
+        "vehicle": "RT38-b8b00060-eea9-4777-a2c6-4a1c5786253d"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-ca283b10-84ab-46a2-a060-a95a76ae0553",
+    "id": "ca283b10-84ab-46a2-a060-a95a76ae0553",
+    "status": "active",
+    "current_vehicle": "RT38-0800bba0-d008-4431-8183-7ae359e0f8cf",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "1449d495-154d-4117-8567-011f3591a2ac",
+        "status": "completed",
+        "vehicle": "RT38-0800bba0-d008-4431-8183-7ae359e0f8cf"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-cac20004-cd2c-4801-8997-c7ea3d6fcde3",
+    "id": "cac20004-cd2c-4801-8997-c7ea3d6fcde3",
+    "status": "active",
+    "current_vehicle": "RT38-b2d088a4-3c3a-468a-a76b-55ab03e34e7b",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "10e8507b-7090-4af0-81bd-b81552caa5eb",
+        "status": "completed",
+        "vehicle": "RT38-b2d088a4-3c3a-468a-a76b-55ab03e34e7b"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-d90018b2-ec58-407e-9854-a573fb68ae1b",
+    "id": "d90018b2-ec58-407e-9854-a573fb68ae1b",
+    "status": "active",
+    "current_vehicle": "RT38-17b28c11-5104-4d4b-a379-753f9989c3b3",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "6ad39ac7-0d18-4a14-b0a1-5883ba3f2e2c",
+        "status": "completed",
+        "vehicle": "RT38-17b28c11-5104-4d4b-a379-753f9989c3b3"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-da218cf6-6760-461d-bd60-b16a2a8850af",
+    "id": "da218cf6-6760-461d-bd60-b16a2a8850af",
+    "status": "active",
+    "current_vehicle": "RT38-4ae597d7-6589-438f-ba53-d78b70fb1cf5",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "b053ab3f-2119-4f41-9f55-f1d6d1fdd103",
+        "status": "completed",
+        "vehicle": "RT38-4ae597d7-6589-438f-ba53-d78b70fb1cf5"
+      }
+    ],
+    "credentials": []
+  },
+  {
+    "device_code": "RT38-f2e0142d-2081-4295-8754-6febce6b3cdd",
+    "id": "f2e0142d-2081-4295-8754-6febce6b3cdd",
+    "status": "active",
+    "current_vehicle": "RT38-5a31b92b-9752-40c0-95cb-06202ab36821",
+    "assignment_history": [],
+    "trips": [
+      {
+        "id": "7a27143d-2eba-4f33-84e8-050f78818efd",
+        "status": "completed",
+        "vehicle": "RT38-5a31b92b-9752-40c0-95cb-06202ab36821"
+      }
+    ],
+    "credentials": []
+  }
+]
