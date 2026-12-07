@@ -1,0 +1,18 @@
+[
+  {
+    "environment": "mqtt-test",
+    "binary_bytes": 910896,
+    "sha256": "72dfd32d740f9532c2305990d0164bc7da03df930ec60ebba744d002674c6856",
+    "application_objects": [
+      "mqtt_test.cpp.o"
+    ]
+  },
+  {
+    "environment": "mqtt-test-bad-name",
+    "binary_bytes": 908416,
+    "sha256": "fc0190ec3d4fb8669ecbcf3de8751aa7749b816a51a6c5cc3d4363500fe90ae2",
+    "application_objects": [
+      "mqtt_test.cpp.o"
+    ]
+  }
+]
