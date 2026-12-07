@@ -15,7 +15,6 @@
 #include <ArduinoJson.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
-#include <DHT.h>
 #include <TinyGPSPlus.h>
 #include <sys/time.h>
 #include <time.h>
@@ -52,7 +51,6 @@ struct Config { float setpoint, tempMin, tempMax, tempCritical; };
 PubSubClient mqtt(netClient);
 OneWire oneWire(PIN_DS18B20);
 DallasTemperature ds(&oneWire);
-DHT dht(PIN_DHT, DHT22);
 TinyGPSPlus gps;
 HardwareSerial SerialGPS(2);
 Preferences prefs;
@@ -415,8 +413,6 @@ void sampleAndQueue(uint32_t now) {
   Reading r = {};
   float t = ds.getTempCByIndex(0);
   r.temp = (t == DEVICE_DISCONNECTED_C || t < -55 || t > 125) ? NAN : t;
-  float h = dht.readHumidity();
-  r.hum = isnan(h) ? NAN : h;
   r.door = readDoorOpen();
   r.gpsFix = gps.location.isValid() && gps.location.age() < 5000;
   if (r.gpsFix) {
@@ -430,7 +426,7 @@ void sampleAndQueue(uint32_t now) {
 
   if (xQueueSend(readQ, &r, 0) != pdTRUE) Serial.println("[WARN] read queue full");
   Serial.printf("[DATA] T=%.2f H=%.1f door=%d gps=%d tec=%u alert=%s\n",
-                r.temp, r.hum, r.door, r.gpsFix, r.tec, ALERT_NAME[r.alert]);
+                r.temp, r.door, r.gpsFix, r.tec, ALERT_NAME[r.alert]);
 }
 
 // ---------------------------------------------------------------- arduino
@@ -459,7 +455,6 @@ void setup() {
   SerialGPS.begin(9600, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
   ds.begin();
   ds.setWaitForConversion(false);   // không chặn loop khi chờ chuyển đổi
-  dht.begin();
 
   SPI.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
   sdOk = SD.begin(PIN_SD_CS);

@@ -50,7 +50,6 @@
 
 // ===================== CHÂN GPIO (ESP32 DevKit V1) =====================
 #define PIN_DS18B20   4    // DS18B20 + trở kéo 4.7k lên 3V3
-#define PIN_DHT       27   // DHT22
 #define PIN_DOOR_TRIG  12    
 #define PIN_DOOR_ECHO  34
 #define DOOR_OPEN_CM   15   // xa hơn mức này = cửa mở (chỉnh theo vị trí gắn)
