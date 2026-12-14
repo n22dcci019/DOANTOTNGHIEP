@@ -4,8 +4,8 @@
 #define DEVICE_ID "coldchain-01"
 
 // ===================== MẠNG =====================
-// 0 = WiFi (dev/demo)   1 = 4G qua module SIM7600 (TinyGSM)
-#define NET_MODE 0
+// 0 = WiFi (dev/demo)   1 = 4G qua module SIM A7682S (TinyGSM)
+#define NET_MODE 1
 
 #define WIFI_SSID "Abc"
 #define WIFI_PASS "letienduc"
@@ -52,15 +52,15 @@
 #define PIN_DS18B20   4    // DS18B20 + trở kéo 4.7k lên 3V3
 #define PIN_DOOR_TRIG  12    
 #define PIN_DOOR_ECHO  34
-#define DOOR_OPEN_CM   15   // xa hơn mức này = cửa mở (chỉnh theo vị trí gắn)
+#define DOOR_OPEN_CM   10   // xa hơn mức này = cửa mở (chỉnh theo vị trí gắn)
 #define PIN_TEC       32   // gate MOSFET (IRLZ44N...) điều khiển sò lạnh
 #define PIN_LED       2
 
 #define PIN_GPS_RX    26   // ESP32 RX  <- NEO-6M TX
 #define PIN_GPS_TX    27 // ESP32 TX  -> NEO-6M RX
 
-#define PIN_SIM_RX    16   // ESP32 RX  <- SIM7600 TXD
-#define PIN_SIM_TX    17   // ESP32 TX  -> SIM7600 RXD
+#define PIN_SIM_RX    16   // ESP32 RX  <- SIM A7682S TXD
+#define PIN_SIM_TX    17   // ESP32 TX  -> SIM A7682S RXD
 
 #define PIN_SD_CS     18
 #define PIN_SD_SCK    19

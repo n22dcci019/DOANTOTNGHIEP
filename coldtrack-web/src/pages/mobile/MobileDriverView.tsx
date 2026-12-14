@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Clock,
   DoorOpen,
   Droplets,
   LogOut,
   PhoneCall,
   Play,
+  Radio,
   RefreshCw,
   Snowflake,
   Truck,
@@ -236,9 +238,43 @@ function DriverHeroCard({ trip }: { trip: MobileDriverTripDetail }) {
   );
 }
 
+function formatUltrasonicDriverLabel(
+  status?: string | null,
+  distanceCm?: number | null,
+): string {
+  if (status === 'ok') {
+    if (distanceCm !== null && distanceCm !== undefined && Number.isFinite(distanceCm)) {
+      return `Tốt (${distanceCm.toFixed(1).replace('.', ',')} cm)`;
+    }
+    return 'Hoạt động tốt';
+  }
+  switch (status) {
+    case 'no_echo_or_disconnected':
+      return 'Mất tín hiệu';
+    case 'out_of_range':
+      return 'Ngoài phạm vi';
+    case 'non_finite':
+      return 'Lỗi dữ liệu';
+    case 'not_sampled':
+      return 'Chưa lấy mẫu';
+    default:
+      return 'Chưa có';
+  }
+}
+
 function DriverSensorGrid({ trip }: { trip: MobileDriverTripDetail }) {
   const doorLabel =
     trip.door_open === true ? 'Đang mở' : trip.door_open === false ? 'Đã đóng' : 'Chưa rõ';
+  const doorColor =
+    trip.door_open === true ? '#dc2626' : trip.door_open === false ? '#16a34a' : '#0284c7';
+  const doorCountLabel = `Mở ${trip.door_open_count ?? 0} · Đóng ${trip.door_close_count ?? 0}`;
+  const ultrasonicLabel = formatUltrasonicDriverLabel(trip.door_sensor_status, trip.door_distance_cm);
+  const ultrasonicColor =
+    trip.door_sensor_status === 'ok'
+      ? '#16a34a'
+      : trip.door_sensor_status
+        ? '#dc2626'
+        : '#0284c7';
   const humidityLabel =
     trip.humidity_pct !== null && trip.humidity_pct !== undefined
       ? `${trip.humidity_pct.toFixed(1)}%`
@@ -249,10 +285,24 @@ function DriverSensorGrid({ trip }: { trip: MobileDriverTripDetail }) {
   return (
     <section className="cm-sensor-grid">
       <div className="cm-sensor-tile">
-        <DoorOpen size={20} color="#0284c7" />
+        <DoorOpen size={20} color={doorColor} />
         <div>
           <div className="cm-sensor-label">Cửa thùng</div>
           <div className="cm-sensor-value">{doorLabel}</div>
+        </div>
+      </div>
+      <div className="cm-sensor-tile">
+        <ArrowLeftRight size={20} color="#7c3aed" />
+        <div>
+          <div className="cm-sensor-label">Đóng / mở cửa</div>
+          <div className="cm-sensor-value">{doorCountLabel}</div>
+        </div>
+      </div>
+      <div className="cm-sensor-tile">
+        <Radio size={20} color={ultrasonicColor} />
+        <div>
+          <div className="cm-sensor-label">Cảm biến siêu âm</div>
+          <div className="cm-sensor-value">{ultrasonicLabel}</div>
         </div>
       </div>
       <div className="cm-sensor-tile">

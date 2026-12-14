@@ -45,6 +45,11 @@ export interface MobileDriverTripDetail {
   thermal_status?: string | null;
   humidity_pct?: number | null;
   door_open?: boolean | null;
+  door_open_count?: number;
+  door_close_count?: number;
+  door_sensor_status?: string | null;
+  door_distance_cm?: number | null;
+  door_threshold_cm?: number | null;
   gps_fix?: boolean;
   lat?: number | null;
   lng?: number | null;

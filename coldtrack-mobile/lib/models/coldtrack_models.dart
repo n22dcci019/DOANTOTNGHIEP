@@ -108,6 +108,11 @@ class DriverTripDetail {
     this.temperatureC,
     this.humidityPct,
     this.doorOpen,
+    this.doorOpenCount = 0,
+    this.doorCloseCount = 0,
+    this.doorSensorStatus,
+    this.doorDistanceCm,
+    this.doorThresholdCm,
     this.gpsFix = false,
     this.lat,
     this.lng,
@@ -136,6 +141,11 @@ class DriverTripDetail {
   final double? temperatureC;
   final double? humidityPct;
   final bool? doorOpen;
+  final int doorOpenCount;
+  final int doorCloseCount;
+  final String? doorSensorStatus;
+  final double? doorDistanceCm;
+  final double? doorThresholdCm;
   final bool gpsFix;
   final double? lat;
   final double? lng;
@@ -168,6 +178,11 @@ class DriverTripDetail {
       temperatureC: _toDouble(json['temperature_c']),
       humidityPct: _toDouble(json['humidity_pct']),
       doorOpen: json['door_open'] as bool?,
+      doorOpenCount: (json['door_open_count'] as num?)?.toInt() ?? 0,
+      doorCloseCount: (json['door_close_count'] as num?)?.toInt() ?? 0,
+      doorSensorStatus: json['door_sensor_status']?.toString(),
+      doorDistanceCm: _toDouble(json['door_distance_cm']),
+      doorThresholdCm: _toDouble(json['door_threshold_cm']),
       gpsFix: (json['gps_fix'] as bool?) ?? false,
       lat: _toDouble(json['lat']),
       lng: _toDouble(json['lng']),

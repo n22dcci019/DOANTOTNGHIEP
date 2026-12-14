@@ -58,6 +58,11 @@ export interface LiveDeviceLatestState {
   temperature_c: number | null;
   humidity_pct: number | null;
   door_open: boolean | null;
+  door_open_count?: number;
+  door_close_count?: number;
+  door_sensor_status?: string | null;
+  door_distance_cm?: number | null;
+  door_threshold_cm?: number | null;
   gps_fix: boolean;
   lat: number | null;
   lng: number | null;
@@ -80,6 +85,9 @@ export interface LiveTelemetryPoint {
   temperature_c: number | null;
   humidity_pct: number | null;
   door_open: boolean | null;
+  door_sensor_status?: string | null;
+  door_distance_cm?: number | null;
+  door_threshold_cm?: number | null;
   gps_fix: boolean;
   lat: number | null;
   lng: number | null;
@@ -190,6 +198,11 @@ function normalizeLatestState(raw: Record<string, unknown>): LiveDeviceLatestSta
     temperature_c: toNullableNumber(raw.temperature_c),
     humidity_pct: toNullableNumber(raw.humidity_pct),
     door_open: typeof raw.door_open === 'boolean' ? raw.door_open : null,
+    door_open_count: toNullableNumber(raw.door_open_count) ?? 0,
+    door_close_count: toNullableNumber(raw.door_close_count) ?? 0,
+    door_sensor_status: typeof raw.door_sensor_status === 'string' ? raw.door_sensor_status : null,
+    door_distance_cm: toNullableNumber(raw.door_distance_cm),
+    door_threshold_cm: toNullableNumber(raw.door_threshold_cm),
     gps_fix: Boolean(raw.gps_fix),
     lat: toNullableNumber(raw.lat),
     lng: toNullableNumber(raw.lng),
@@ -219,6 +232,9 @@ function normalizeTelemetryPoint(raw: Record<string, unknown>): LiveTelemetryPoi
     temperature_c: toNullableNumber(raw.temperature_c),
     humidity_pct: toNullableNumber(raw.humidity_pct),
     door_open: typeof raw.door_open === 'boolean' ? raw.door_open : null,
+    door_sensor_status: typeof raw.door_sensor_status === 'string' ? raw.door_sensor_status : null,
+    door_distance_cm: toNullableNumber(raw.door_distance_cm),
+    door_threshold_cm: toNullableNumber(raw.door_threshold_cm),
     gps_fix: Boolean(raw.gps_fix),
     lat: toNullableNumber(raw.lat),
     lng: toNullableNumber(raw.lng),

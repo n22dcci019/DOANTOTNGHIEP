@@ -6,6 +6,7 @@ import { ApiError, type ApiRequest } from '../../../../libs/api/errors.js';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
 import type { DB } from '../../../../libs/database/schema.js';
 import { resolveEffectiveConnectionState } from '../../../../libs/device-connection.js';
+import { extractDoorSensorInfo } from '../../../../libs/door-sensor.js';
 import type { DeviceRelayCommandDto, DevicesQueryDto, DeviceTelemetryQueryDto, DeviceTemperatureConfigDto } from './devices.dto.js';
 
 type Principal = NonNullable<ApiRequest['principal']>;
@@ -110,11 +111,35 @@ export class DevicesService {
     return { targetMin: min, targetMax: max };
   }
 
+  private async getDoorTransitionCounts(tx: Transaction<DB>, deviceId: string, since: Date) {
+    const result = await sql<{ door_open_count: number; door_close_count: number }>`
+      with ordered as (
+        select
+          door_open,
+          lag(door_open) over (order by coalesce(measured_at_device, received_at) asc, id asc) as prev_door_open
+        from public.telemetry_readings
+        where device_id = ${deviceId}::uuid
+          and door_open is not null
+          and received_at >= ${since.toISOString()}::timestamptz
+      )
+      select
+        coalesce(count(*) filter (where prev_door_open = false and door_open = true), 0)::int as door_open_count,
+        coalesce(count(*) filter (where prev_door_open = true and door_open = false), 0)::int as door_close_count
+      from ordered
+    `.execute(tx);
+    const row = result.rows[0];
+    return {
+      door_open_count: Number(row?.door_open_count ?? 0),
+      door_close_count: Number(row?.door_close_count ?? 0),
+    };
+  }
+
   async getLatestState(principal: Principal, deviceId: string) {
     return asService(this.db, async tx => {
       const device = await this.requireDeviceScope(tx, principal, deviceId);
+      const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-      const [state, latestAppliedConfig, latestTelemetry] = await Promise.all([
+      const [state, latestAppliedConfig, latestTelemetry, doorCounts] = await Promise.all([
         tx.selectFrom('device_latest_state')
           .select([
             'device_id',
@@ -149,9 +174,11 @@ export class DevicesService {
           .orderBy('id', 'desc')
           .limit(1)
           .executeTakeFirst(),
+        this.getDoorTransitionCounts(tx, deviceId, since24h),
       ]);
 
       const sensorTargets = this.extractSensorTargets(latestTelemetry?.sensor_status);
+      const doorSensor = extractDoorSensorInfo(latestTelemetry?.sensor_status);
       const target_min = latestAppliedConfig
         ? Number(latestAppliedConfig.target_min)
         : sensorTargets.targetMin;
@@ -165,6 +192,8 @@ export class DevicesService {
           temperature_c: null,
           humidity_pct: null,
           door_open: null,
+          ...doorCounts,
+          ...doorSensor,
           gps_fix: false,
           lat: null,
           lng: null,
@@ -183,6 +212,8 @@ export class DevicesService {
 
       return {
         ...state,
+        ...doorCounts,
+        ...doorSensor,
         target_min,
         target_max,
         connection_state: resolveEffectiveConnectionState({
@@ -209,7 +240,7 @@ export class DevicesService {
     return asService(this.db, async tx => {
       await this.requireDeviceScope(tx, principal, deviceId);
 
-      const items = await tx.selectFrom('telemetry_readings')
+      const rows = await tx.selectFrom('telemetry_readings')
         .select([
           'id',
           'device_id',
@@ -217,6 +248,7 @@ export class DevicesService {
           'temperature_c',
           'humidity_pct',
           'door_open',
+          'sensor_status',
           'gps_fix',
           'lat',
           'lng',
@@ -235,6 +267,11 @@ export class DevicesService {
         .orderBy('id', 'desc')
         .limit(query.limit)
         .execute();
+
+      const items = rows.map(({ sensor_status, ...rest }) => ({
+        ...rest,
+        ...extractDoorSensorInfo(sensor_status),
+      }));
 
       return {
         items,

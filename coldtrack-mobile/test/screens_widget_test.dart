@@ -44,6 +44,11 @@ void main() {
         temperatureC: -18.8,
         humidityPct: 68.5,
         doorOpen: false,
+        doorOpenCount: 3,
+        doorCloseCount: 2,
+        doorSensorStatus: 'ok',
+        doorDistanceCm: 11.5,
+        doorThresholdCm: 15,
         connectionState: 'online',
         alerts: const [],
       ),
@@ -62,6 +67,8 @@ void main() {
 
     expect(find.text('Chuyến CT-2026-0156'), findsOneWidget);
     expect(find.text('-18,8 °C'), findsOneWidget);
+    expect(find.text('Mở 3 · Đóng 2'), findsOneWidget);
+    expect(find.text('Tốt (11,5 cm)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Nhấn để nói với Trợ lý'),
       250,

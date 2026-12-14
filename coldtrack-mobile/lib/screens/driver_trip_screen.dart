@@ -291,12 +291,45 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     );
   }
 
+  String _formatUltrasonicLabel(String? status, double? distanceCm) {
+    if (status == 'ok') {
+      if (distanceCm != null) {
+        return 'Tốt (${distanceCm.toStringAsFixed(1).replaceAll('.', ',')} cm)';
+      }
+      return 'Hoạt động tốt';
+    }
+    switch (status) {
+      case 'no_echo_or_disconnected':
+        return 'Mất tín hiệu';
+      case 'out_of_range':
+        return 'Ngoài phạm vi';
+      case 'non_finite':
+        return 'Lỗi dữ liệu';
+      case 'not_sampled':
+        return 'Chưa lấy mẫu';
+      default:
+        return 'Chưa có';
+    }
+  }
+
   Widget _buildSensorGrid(DriverTripDetail trip) {
     final doorLabel = trip.doorOpen == true
         ? 'Đang mở'
         : trip.doorOpen == false
             ? 'Đã đóng'
             : 'Chưa rõ';
+    final doorColor = trip.doorOpen == true
+        ? const Color(0xFFDC2626)
+        : trip.doorOpen == false
+            ? const Color(0xFF16A34A)
+            : const Color(0xFF0284C7);
+    final doorCountLabel = 'Mở ${trip.doorOpenCount} · Đóng ${trip.doorCloseCount}';
+    final ultrasonicLabel = _formatUltrasonicLabel(trip.doorSensorStatus, trip.doorDistanceCm);
+    final ultrasonicColor = trip.doorSensorStatus == 'ok'
+        ? const Color(0xFF16A34A)
+        : trip.doorSensorStatus != null
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF0284C7);
     final humidityLabel = trip.humidityPct != null ? '${trip.humidityPct!.toStringAsFixed(1)}%' : 'Chưa có';
     final coolingLabel = trip.controlMode == 'manual_off' ? 'Tắt thủ công' : 'Tự động';
     final updatedLabel = formatTimeShortVi(trip.lastReceivedAt);
@@ -309,7 +342,9 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
       mainAxisSpacing: 10,
       childAspectRatio: 2.2,
       children: [
-        _metricTile(Icons.door_sliding_outlined, 'Cửa thùng', doorLabel),
+        _metricTile(Icons.door_sliding_outlined, 'Cửa thùng', doorLabel, iconColor: doorColor),
+        _metricTile(Icons.swap_horiz, 'Đóng / mở cửa', doorCountLabel, iconColor: const Color(0xFF7C3AED)),
+        _metricTile(Icons.sensors, 'Cảm biến siêu âm', ultrasonicLabel, iconColor: ultrasonicColor),
         _metricTile(Icons.water_drop_outlined, 'Độ ẩm', humidityLabel),
         _metricTile(Icons.ac_unit, 'Máy lạnh', coolingLabel),
         _metricTile(Icons.schedule, 'Cập nhật lúc', updatedLabel),
@@ -317,7 +352,12 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     );
   }
 
-  Widget _metricTile(IconData icon, String label, String value) {
+  Widget _metricTile(
+    IconData icon,
+    String label,
+    String value, {
+    Color iconColor = const Color(0xFF0284C7),
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -327,7 +367,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: const Color(0xFF0284C7)),
+          Icon(icon, size: 20, color: iconColor),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

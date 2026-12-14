@@ -2,21 +2,31 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <PubSubClient.h>
-#include <WiFi.h>
-#include <WiFiClientSecure.h>
 #include <atomic>
+#include <cmath>
 #include <driver/gpio.h>
-#include <esp_sntp.h>
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <sys/time.h>
 #include <time.h>
 
+#include "config.h"
+#include "ct001_door.h"
 #include "ct001_relay.h"
 #include "mqtt_test_protocol.h"
 #include "mqtt_test_secrets.h"
 #include "mqtt_test_temperature.h"
-#include "wifi_secrets.h"
+
+#if NET_MODE == 1
+  #define TINY_GSM_MODEM_A7672X
+  #define TINY_GSM_RX_BUFFER 1024
+  #include <TinyGsmClient.h>
+#else
+  #include <WiFi.h>
+  #include <WiFiClientSecure.h>
+  #include <esp_sntp.h>
+  #include "wifi_secrets.h"
+#endif
 
 static constexpr const char *TELEMETRY_TOPIC = "devices/CT-001/telemetry";
 static constexpr const char *STATUS_TOPIC = "devices/CT-001/status";
@@ -26,6 +36,14 @@ static constexpr const char *COMMAND_ACKS_TOPIC = "devices/CT-001/command-acks";
 static constexpr const char *SYNC_TOPIC = "devices/CT-001/sync-acks";
 static constexpr uint64_t SAMPLE_INTERVAL_MS = 10000ULL;
 
+#if NET_MODE == 1
+static HardwareSerial SerialAT(1);
+static TinyGsm modem(SerialAT);
+static TinyGsmClientSecure simTls(modem);
+static PubSubClient mqtt(simTls);
+static bool modemReady = false, simCertLoaded = false;
+static uint64_t simRetryAt = 0;
+#else
 class NamedTlsClient final : public WiFiClientSecure {
  public:
   using WiFiClientSecure::connect;
@@ -46,14 +64,19 @@ class NamedTlsClient final : public WiFiClientSecure {
 
 static NamedTlsClient tls;
 static PubSubClient mqtt(tls);
+static bool hadWifi = false;
+static uint64_t wifiRetryAt = 0;
+#endif
+
 static Preferences storage;
 static Ct001Relay::RelayController relayCtrl;
 static std::atomic<bool> timeReady{false};
-static bool hadWifi = false, ntpLogged = false, tempSampling = false;
+static bool ntpLogged = false, tempSampling = false;
 static char bootId[37] = {}, connectionId[37] = {};
 static uint64_t sessionSeq = 0, sequenceNo = 0;
-static uint64_t wifiRetryAt = 0, connectRetryAt = 0, nextSampleAt = 0;
+static uint64_t connectRetryAt = 0, nextSampleAt = 0;
 static MqttTest::TemperatureSample lastTemp = MqttTest::temperatureError("not_sampled");
+static Ct001Door::DoorSample lastDoor = Ct001Door::doorError("not_sampled");
 
 static bool hasPendingAck = false;
 static Ct001Relay::AckRecord pendingAck = {};
@@ -139,6 +162,9 @@ static void onMessage(char *topic, byte *bytes, unsigned int length) {
 
 static bool connectMqtt() {
   mqtt.disconnect();
+#if NET_MODE == 1
+  simTls.stop();
+#else
   tls.stop();
   const char *verifyName = MqttTest::tlsServerName(MQTT_BROKER_HOST, MQTT_TLS_SERVER_NAME);
   IPAddress brokerIp;
@@ -152,6 +178,7 @@ static bool connectMqtt() {
     Serial.printf("[TLS] failed code=%d detail=%s\n", code, err);
     return false;
   }
+#endif
   if (!reserveSession()) return false;
   uuid(connectionId);
   JsonDocument d;
@@ -162,12 +189,20 @@ static bool connectMqtt() {
   if (!mqtt.connect(clientId.c_str(), MQTT_TEST_USERNAME, MQTT_TEST_PASSWORD,
                     STATUS_TOPIC, 1, true, will, true)) {
     Serial.printf("[MQTT] login failed rc=%d\n", mqtt.state());
+#if NET_MODE == 1
+    simTls.stop();
+#else
     tls.stop();
+#endif
     return false;
   }
   if (!mqtt.subscribe(SYNC_TOPIC, 1) || !mqtt.subscribe(COMMANDS_TOPIC, 1)) {
     mqtt.disconnect();
+#if NET_MODE == 1
+    simTls.stop();
+#else
     tls.stop();
+#endif
     return false;
   }
   d.clear();
@@ -176,7 +211,11 @@ static bool connectMqtt() {
   const size_t len = encode(d, online, sizeof(online));
   if (!len || !mqtt.publish(STATUS_TOPIC, reinterpret_cast<const uint8_t *>(online), len, true)) {
     mqtt.disconnect();
+#if NET_MODE == 1
+    simTls.stop();
+#else
     tls.stop();
+#endif
     return false;
   }
   Serial.println("[MQTT] CT-001 connected (commands + sync-acks subscribed)");
@@ -228,7 +267,8 @@ static void publishControlEvent() {
   }
 }
 
-static void publishTelemetry(const MqttTest::TemperatureSample &sample) {
+static void publishTelemetry(const MqttTest::TemperatureSample &sample,
+                             const Ct001Door::DoorSample &door) {
   const time_t nowSec = time(nullptr);
   if (!timeReady.load() || nowSec <= 1700000000 || !mqtt.connected()) return;
   char ts[32];
@@ -250,6 +290,7 @@ static void publishTelemetry(const MqttTest::TemperatureSample &sample) {
     d["manual_expires_at"] = nullptr;
   }
   MqttTest::applyTemperature(d, sample);
+  Ct001Door::applyDoor(d, door);
   MqttTest::applyRelayState(d, relayCtrl.relayOn);
   d["sensor_status"]["target_min"] = relayCtrl.targetMin;
   d["sensor_status"]["target_max"] = relayCtrl.targetMax;
@@ -258,15 +299,101 @@ static void publishTelemetry(const MqttTest::TemperatureSample &sample) {
   const size_t len = encode(d, bytes, sizeof(bytes));
   if (len) {
     const bool ok = mqtt.publish(TELEMETRY_TOPIC, reinterpret_cast<const uint8_t *>(bytes), len, false);
-    Serial.printf("[TELEMETRY] seq=%llu temp=%s relay=%s mode=%s write=%s\n",
+    Serial.printf("[TELEMETRY] seq=%llu temp=%s door=%s dist_cm=%s relay=%s mode=%s write=%s\n",
                   static_cast<unsigned long long>(sequenceNo),
                   sample.valid ? String(sample.celsius, 2).c_str() : sample.status,
+                  door.valid ? (door.doorOpen ? "open" : "closed") : door.status,
+                  door.valid ? String(door.distanceCm, 1).c_str() : "n/a",
                   relayCtrl.relayOn ? "on" : "off",
                   relayCtrl.manualMode ? "manual" : "auto",
                   ok ? "yes" : "no");
   }
 }
 
+#if NET_MODE == 1
+static bool syncTimeFromSim() {
+  modem.NTPServerSync("pool.ntp.org", 0);
+  int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+  float tzHours = 0.0f;
+  if (!modem.getNetworkTime(&year, &month, &day, &hour, &minute, &second, &tzHours) || year < 2024) {
+    return false;
+  }
+  struct tm t = {};
+  t.tm_year = year - 1900;
+  t.tm_mon = month - 1;
+  t.tm_mday = day;
+  t.tm_hour = hour;
+  t.tm_min = minute;
+  t.tm_sec = second;
+  const time_t localEpoch = mktime(&t);
+  const time_t utcEpoch = localEpoch - static_cast<time_t>(std::lround(tzHours * 3600.0f));
+  if (utcEpoch <= 1700000000) return false;
+  timeval tv = {utcEpoch, 0};
+  settimeofday(&tv, nullptr);
+  timeReady.store(true);
+  return true;
+}
+
+static void serviceTransport() {
+  const uint64_t now = monotonicMs();
+  if (!modemReady || !modem.isGprsConnected()) {
+    if (now < simRetryAt) return;
+    simRetryAt = now + 10000ULL;
+    timeReady.store(false);
+    ntpLogged = false;
+    simTls.stop();
+    if (!modem.testAT(2000)) {
+      Serial.println("[SIM] A7682S init...");
+      if (!modem.init()) {
+        Serial.println("[SIM] modem.init() failed (check UART16/17 & power)");
+        modemReady = false;
+        return;
+      }
+    }
+    if (modem.getSimStatus() != SIM_READY) {
+      Serial.println("[SIM] SIM card not ready");
+      modemReady = false;
+      return;
+    }
+    if (!modem.isNetworkConnected() && !modem.waitForNetwork(15000L)) {
+      Serial.println("[SIM] 4G network registration timeout");
+      modemReady = false;
+      return;
+    }
+    if (!modem.gprsConnect(APN, "", "")) {
+      Serial.printf("[SIM] gprsConnect failed (APN=%s)\n", APN);
+      modemReady = false;
+      return;
+    }
+    modemReady = true;
+    Serial.printf("[SIM] A7682S 4G connected; IP=%s CSQ=%d\n",
+                  modem.getLocalIP().c_str(), modem.getSignalQuality());
+    if (!simCertLoaded) {
+      if (modem.addCertificate("\"ca.pem\"", MQTT_TEST_CA_PEM,
+                               static_cast<uint16_t>(std::strlen(MQTT_TEST_CA_PEM)))) {
+        simTls.setCertificate("\"ca.pem\"");
+        simCertLoaded = true;
+        Serial.println("[SIM] CA certificate loaded");
+      } else {
+        Serial.println("[SIM] CA upload failed; continuing TLS without pinned CA");
+      }
+    }
+  }
+  if (!timeReady.load()) {
+    if (now >= simRetryAt) {
+      simRetryAt = now + 5000ULL;
+      syncTimeFromSim();
+    }
+    if (!timeReady.load()) return;
+  }
+  if (!ntpLogged) { ntpLogged = true; Serial.println("[NTP] SIM clock synchronized; TLS enabled"); }
+  if (!mqtt.connected() && (!connectRetryAt || now >= connectRetryAt)) {
+    connectMqtt();
+    connectRetryAt = monotonicMs() + 5000ULL;
+  }
+  if (mqtt.connected()) mqtt.loop();
+}
+#else
 static void serviceTransport() {
   const uint64_t now = monotonicMs();
   if (WiFi.status() != WL_CONNECTED) {
@@ -291,6 +418,7 @@ static void serviceTransport() {
   }
   if (mqtt.connected()) mqtt.loop();
 }
+#endif
 
 void setup() {
   gpio_hold_dis(GPIO_NUM_32);
@@ -311,15 +439,14 @@ void setup() {
   }
 
   MqttTest::beginTemperature();
+  Ct001Door::beginDoor();
+#if NET_MODE == 1
+  SerialAT.begin(115200, SERIAL_8N1, PIN_SIM_RX, PIN_SIM_TX);
+  Serial.printf("[SIM] A7682S UART ready (RX=%d TX=%d APN=%s)\n", PIN_SIM_RX, PIN_SIM_TX, APN);
+#else
   tls.setCACert(MQTT_TEST_CA_PEM);
   tls.setTimeout(5);
   tls.setHandshakeTimeout(12);
-  mqtt.setServer(MQTT_BROKER_HOST, MQTT_BROKER_PORT);
-  mqtt.setCallback(onMessage);
-  mqtt.setBufferSize(2048);
-  mqtt.setKeepAlive(30);
-  mqtt.setSocketTimeout(5);
-
   sntp_set_time_sync_notification_cb([](timeval *t) {
     timeReady.store(t && t->tv_sec > 1700000000);
   });
@@ -327,6 +454,12 @@ void setup() {
   WiFi.setTxPower(WIFI_POWER_11dBm);
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+#endif
+  mqtt.setServer(MQTT_BROKER_HOST, MQTT_BROKER_PORT);
+  mqtt.setCallback(onMessage);
+  mqtt.setBufferSize(2048);
+  mqtt.setKeepAlive(30);
+  mqtt.setSocketTimeout(5);
 }
 
 void loop() {
@@ -349,17 +482,18 @@ void loop() {
     if (MqttTest::pollTemperature(sample)) {
       tempSampling = false;
       lastTemp = sample;
+      lastDoor = Ct001Door::readDoor();
       if (relayCtrl.evaluateAuto(now, lastTemp)) {
         applyRelayPin(relayCtrl.relayOn);
         pendingControlEvent = true;
       }
       if (mqtt.connected() && timeReady.load()) {
-        publishTelemetry(lastTemp);
+        publishTelemetry(lastTemp, lastDoor);
         immediateTelemetryNeeded = false;
       }
     }
   } else if (immediateTelemetryNeeded && mqtt.connected() && timeReady.load()) {
-    publishTelemetry(lastTemp);
+    publishTelemetry(lastTemp, lastDoor);
     immediateTelemetryNeeded = false;
   }
 

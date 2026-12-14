@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { asService } from '../../../../libs/api/auth.js';
 import { ApiError, type ApiRequest } from '../../../../libs/api/errors.js';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
 import type { DB } from '../../../../libs/database/schema.js';
 import { resolveEffectiveConnectionState } from '../../../../libs/device-connection.js';
+import { extractDoorSensorInfo, formatDoorSensorStatusVi } from '../../../../libs/door-sensor.js';
 import type { VoiceQueryDto } from './assistant.dto.js';
 import {
   classifyIntent,
@@ -70,6 +71,54 @@ export class AssistantService {
       GROQ_MODEL: this.config.get<string>('GROQ_MODEL'),
       OLLAMA_BASE_URL: this.config.get<string>('OLLAMA_BASE_URL'),
       OLLAMA_MODEL: this.config.get<string>('OLLAMA_MODEL'),
+    };
+  }
+
+  private async getTripDoorSummary(
+    tx: Transaction<DB>,
+    deviceId: string,
+    tripId: string,
+    departedAt: Date | string | null,
+  ) {
+    const since = departedAt ? new Date(departedAt) : new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const sinceIso = Number.isNaN(since.getTime())
+      ? new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+      : since.toISOString();
+
+    const [latestTelemetry, countsResult] = await Promise.all([
+      tx
+        .selectFrom('telemetry_readings')
+        .select(['sensor_status'])
+        .where('device_id', '=', deviceId)
+        .orderBy('received_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst(),
+      sql<{ door_open_count: number; door_close_count: number }>`
+        with ordered as (
+          select
+            door_open,
+            lag(door_open) over (order by coalesce(measured_at_device, received_at) asc, id asc) as prev_door_open
+          from public.telemetry_readings
+          where device_id = ${deviceId}::uuid
+            and door_open is not null
+            and (
+              trip_id = ${tripId}::uuid
+              or (trip_id is null and received_at >= ${sinceIso}::timestamptz)
+            )
+        )
+        select
+          coalesce(count(*) filter (where prev_door_open = false and door_open = true), 0)::int as door_open_count,
+          coalesce(count(*) filter (where prev_door_open = true and door_open = false), 0)::int as door_close_count
+        from ordered
+      `.execute(tx),
+    ]);
+
+    const row = countsResult.rows[0];
+    return {
+      door_open_count: Number(row?.door_open_count ?? 0),
+      door_close_count: Number(row?.door_close_count ?? 0),
+      ...extractDoorSensorInfo(latestTelemetry?.sensor_status),
     };
   }
 
@@ -146,25 +195,27 @@ export class AssistantService {
           };
         }
 
-        const configs = await tx
-          .selectFrom('temperature_config_versions')
-          .selectAll()
-          .where('trip_id', '=', active.trip_id)
-          .orderBy('config_version_no', 'desc')
-          .execute();
+        const [configs, alerts, doorSummary] = await Promise.all([
+          tx
+            .selectFrom('temperature_config_versions')
+            .selectAll()
+            .where('trip_id', '=', active.trip_id)
+            .orderBy('config_version_no', 'desc')
+            .execute(),
+          tx
+            .selectFrom('alerts')
+            .select(['id', 'type', 'status', 'opened_at', 'acknowledged_at', 'version'])
+            .where('trip_id', '=', active.trip_id)
+            .where('status', 'in', ['open', 'acknowledged'])
+            .orderBy('opened_at', 'desc')
+            .execute(),
+          this.getTripDoorSummary(tx, active.device_id, active.trip_id, active.departed_at),
+        ]);
 
         const activeConfig = configs.find(c => c.status !== 'superseded') ?? null;
         const targetMin = toNum(activeConfig?.target_min) ?? toNum(active.shipment_temp_min) ?? -20;
         const targetMax = toNum(activeConfig?.target_max) ?? toNum(active.shipment_temp_max) ?? -18;
         const currentTemp = toNum(active.temperature_c);
-
-        const alerts = await tx
-          .selectFrom('alerts')
-          .select(['id', 'type', 'status', 'opened_at', 'acknowledged_at', 'version'])
-          .where('trip_id', '=', active.trip_id)
-          .where('status', 'in', ['open', 'acknowledged'])
-          .orderBy('opened_at', 'desc')
-          .execute();
 
         return {
           me,
@@ -194,6 +245,7 @@ export class AssistantService {
               currentTemp !== null ? evaluateTemperatureStatus(currentTemp, targetMin, targetMax) : 'Chưa có dữ liệu',
             humidity_pct: toNum(active.humidity_pct),
             door_open: active.door_open,
+            ...doorSummary,
             gps_fix: active.gps_fix ?? false,
             lat: toNum(active.lat),
             lng: toNum(active.lng),
@@ -525,6 +577,8 @@ export class AssistantService {
           't.shipment_id',
           't.status as trip_status',
           't.version as trip_version',
+          't.departed_at',
+          't.device_id',
           's.product_type',
           's.temp_min',
           's.temp_max',
@@ -585,6 +639,7 @@ export class AssistantService {
       }
 
       if (intent === 'check_door_and_cooling') {
+        const doorSummary = await this.getTripDoorSummary(tx, trip.device_id, trip.trip_id, trip.departed_at);
         const doorText = trip.door_open === true ? 'đang mở' : trip.door_open === false ? 'đã đóng' : 'chưa rõ';
         const modeText = trip.control_mode === 'manual_off' ? 'tắt thủ công' : 'tự động';
         const isOnline =
@@ -595,7 +650,10 @@ export class AssistantService {
             isSimulated: trip.is_simulated,
           }) === 'online';
         const connText = isOnline ? 'trực tuyến' : 'mất kết nối';
-        const msg = `Thiết bị ${trip.device_code} đang ${connText}. Cửa thùng ${doorText}, chế độ máy lạnh ${modeText}.`;
+        const sensorText = formatDoorSensorStatusVi(doorSummary.door_sensor_status);
+        const distText =
+          doorSummary.door_distance_cm !== null ? ` (${doorSummary.door_distance_cm.toFixed(1).replace('.', ',')} cm)` : '';
+        const msg = `Thiết bị ${trip.device_code} đang ${connText}. Cửa thùng ${doorText} (mở ${doorSummary.door_open_count} lần, đóng ${doorSummary.door_close_count} lần), cảm biến siêu âm ${sensorText}${distText}, chế độ máy lạnh ${modeText}.`;
         return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
       }
 

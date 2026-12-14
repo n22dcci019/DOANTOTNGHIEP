@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Cpu, Navigation, Pause, Play, Power, RefreshCw, Thermometer, Wifi, WifiOff } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeftRight,
+  Cpu,
+  DoorOpen,
+  Navigation,
+  Pause,
+  Play,
+  Power,
+  Radio,
+  RefreshCw,
+  Thermometer,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
 import { Badge } from '../common/Badge';
 import { StatCard } from '../common/StatCard';
 import { Panel, StatePanel } from './AdminUI';
@@ -40,6 +54,28 @@ function formatTimeOnlyVi(iso: string): string {
     second: '2-digit',
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(date);
+}
+
+function formatDoorSensorStatusLabel(status: string | null | undefined): string {
+  switch (status) {
+    case 'ok':
+      return 'Hoạt động tốt';
+    case 'no_echo_or_disconnected':
+      return 'Mất tín hiệu / chưa gắn';
+    case 'out_of_range':
+      return 'Ngoài phạm vi đo';
+    case 'non_finite':
+      return 'Lỗi đọc dữ liệu';
+    case 'not_sampled':
+      return 'Chưa lấy mẫu';
+    default:
+      return 'Chưa có dữ liệu';
+  }
+}
+
+function formatDistanceCmVi(distanceCm: number | null | undefined): string {
+  if (distanceCm === null || distanceCm === undefined || !Number.isFinite(distanceCm)) return '—';
+  return `${numberVi(distanceCm, 1)} cm`;
 }
 
 function LiveTemperatureChart({ points }: { points: LiveTelemetryPoint[] }) {
@@ -523,6 +559,20 @@ export function LiveDevicesPanel({
       : latest?.relay_state === 'off'
         ? 'Đang tắt (OFF)'
         : '—';
+  const doorSensorStatus = latest?.door_sensor_status ?? null;
+  const doorSensorOk = doorSensorStatus === 'ok';
+  const doorSensorError = doorSensorStatus !== null && doorSensorStatus !== 'ok';
+  const doorStateLabel =
+    latest?.door_open === true
+      ? 'Đang mở'
+      : latest?.door_open === false
+        ? 'Đã đóng'
+        : doorSensorError
+          ? 'Lỗi cảm biến'
+          : 'Chưa rõ';
+  const doorOpenCount = latest?.door_open_count ?? 0;
+  const doorCloseCount = latest?.door_close_count ?? 0;
+  const doorThresholdCm = latest?.door_threshold_cm ?? 15;
 
   return (
     <div style={{ marginBottom: 24 }}>
@@ -683,6 +733,58 @@ export function LiveDevicesPanel({
                 }
                 icon={<Activity size={18} />}
                 iconBgColor="bg-indigo-50 text-indigo-600"
+              />
+            </div>
+
+            <div className="admin-stats three" style={{ marginBottom: 0 }}>
+              <StatCard
+                title="Cửa thùng (Siêu âm)"
+                value={doorStateLabel}
+                subtitle={
+                  latest?.door_distance_cm != null
+                    ? `Khoảng cách: ${formatDistanceCmVi(latest.door_distance_cm)} (ngưỡng > ${numberVi(doorThresholdCm, 0)} cm)`
+                    : doorSensorError
+                      ? `Siêu âm: ${formatDoorSensorStatusLabel(doorSensorStatus)}`
+                      : 'Chưa nhận tín hiệu cửa thùng'
+                }
+                icon={<DoorOpen size={18} />}
+                iconBgColor={
+                  latest?.door_open === true
+                    ? 'bg-amber-50 text-amber-600'
+                    : latest?.door_open === false
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : doorSensorError
+                        ? 'bg-rose-50 text-rose-600'
+                        : 'bg-slate-100 text-slate-600'
+                }
+              />
+              <StatCard
+                title="Đóng / mở cửa (24h)"
+                value={`Mở ${numberVi(doorOpenCount)} · Đóng ${numberVi(doorCloseCount)}`}
+                subtitle="Số lần chuyển trạng thái trong 24 giờ qua"
+                icon={<ArrowLeftRight size={18} />}
+                iconBgColor="bg-violet-50 text-violet-600"
+              />
+              <StatCard
+                title="Cảm biến siêu âm"
+                value={formatDoorSensorStatusLabel(doorSensorStatus)}
+                subtitle={
+                  doorSensorOk
+                    ? latest?.door_distance_cm != null
+                      ? `Đo được ${formatDistanceCmVi(latest.door_distance_cm)} · Ngưỡng mở > ${numberVi(doorThresholdCm, 0)} cm`
+                      : 'Cảm biến HC-SR04 phản hồi bình thường'
+                    : doorSensorError
+                      ? 'Kiểm tra dây TRIG/ECHO của cảm biến siêu âm HC-SR04'
+                      : 'Chưa nhận trạng thái cảm biến siêu âm'
+                }
+                icon={<Radio size={18} />}
+                iconBgColor={
+                  doorSensorOk
+                    ? 'bg-emerald-50 text-emerald-600'
+                    : doorSensorError
+                      ? 'bg-rose-50 text-rose-600'
+                      : 'bg-slate-100 text-slate-600'
+                }
               />
             </div>
 
@@ -1037,6 +1139,7 @@ export function LiveDevicesPanel({
                         <th style={{ padding: '10px 12px' }}>Server nhận</th>
                         <th style={{ padding: '10px 12px' }}>Relay</th>
                         <th style={{ padding: '10px 12px' }}>Chế độ</th>
+                        <th style={{ padding: '10px 12px' }}>Cửa / Siêu âm</th>
                         <th style={{ padding: '10px 12px' }}>Trạng thái dải</th>
                       </tr>
                     </thead>
@@ -1060,6 +1163,34 @@ export function LiveDevicesPanel({
                           </td>
                           <td style={{ padding: '9px 12px', color: '#334155' }}>
                             {row.control_mode ? row.control_mode.toUpperCase() : '—'}
+                          </td>
+                          <td style={{ padding: '9px 12px' }}>
+                            {row.door_open === true ? (
+                              <Badge
+                                label={
+                                  row.door_distance_cm != null
+                                    ? `Mở (${formatDistanceCmVi(row.door_distance_cm)})`
+                                    : 'Đang mở'
+                                }
+                                variant="orange"
+                              />
+                            ) : row.door_open === false ? (
+                              <Badge
+                                label={
+                                  row.door_distance_cm != null
+                                    ? `Đóng (${formatDistanceCmVi(row.door_distance_cm)})`
+                                    : 'Đã đóng'
+                                }
+                                variant="green"
+                              />
+                            ) : row.door_sensor_status && row.door_sensor_status !== 'ok' ? (
+                              <Badge
+                                label={formatDoorSensorStatusLabel(row.door_sensor_status)}
+                                variant="red"
+                              />
+                            ) : (
+                              <span className="admin-muted">—</span>
+                            )}
                           </td>
                           <td style={{ padding: '9px 12px' }}>
                             <Badge

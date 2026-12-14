@@ -395,5 +395,91 @@ describe('LiveDevicesPanel', () => {
     expect(await screen.findByText(/Đã áp dụng ngưỡng nhiệt mới \(22 °C → 26 °C, v1\) xuống CT-001\./)).toBeTruthy();
     expect(screen.getByText(/Ngưỡng hiện tại: 22 °C → 26 °C \(v1\)/)).toBeTruthy();
   });
+
+  it('renders door open/close counts and ultrasonic sensor status in cards and telemetry table', async () => {
+    const api = createFakeApi({
+      getLatestState: vi.fn(async () => ({
+        device_id: ct001.id,
+        temperature_c: 13.5,
+        humidity_pct: null,
+        door_open: true,
+        door_open_count: 4,
+        door_close_count: 3,
+        door_sensor_status: 'ok',
+        door_distance_cm: 24.5,
+        door_threshold_cm: 15,
+        gps_fix: false,
+        lat: null,
+        lng: null,
+        connection_state: 'online' as const,
+        last_received_at: recentIso(),
+        last_fresh_sample_at: recentIso(6_000),
+        relay_state: 'off' as const,
+        control_mode: 'auto' as const,
+        config_version_no: 1,
+        target_min: -22,
+        target_max: -18,
+        manual_expires_at: null,
+        updated_at: recentIso(),
+      })),
+      getTelemetry: vi.fn(async () => ({
+        from: '2026-12-08T08:23:54.000Z',
+        to: '2026-12-09T08:23:54.000Z',
+        items: [
+          {
+            id: '348',
+            device_id: ct001.id,
+            trip_id: null,
+            temperature_c: 13.5,
+            humidity_pct: null,
+            door_open: true,
+            door_sensor_status: 'ok',
+            door_distance_cm: 24.5,
+            door_threshold_cm: 15,
+            gps_fix: false,
+            lat: null,
+            lng: null,
+            relay_state: 'off' as const,
+            control_mode: 'auto' as const,
+            out_of_range: true,
+            is_backfill: false,
+            measured_at_device: '2026-12-09T08:23:54.000Z',
+            received_at: '2026-12-09T08:23:54.763Z',
+            sequence_no: 54,
+          },
+          {
+            id: '347',
+            device_id: ct001.id,
+            trip_id: null,
+            temperature_c: 14.0,
+            humidity_pct: null,
+            door_open: null,
+            door_sensor_status: 'no_echo_or_disconnected',
+            door_distance_cm: null,
+            door_threshold_cm: 15,
+            gps_fix: false,
+            lat: null,
+            lng: null,
+            relay_state: 'off' as const,
+            control_mode: 'auto' as const,
+            out_of_range: true,
+            is_backfill: false,
+            measured_at_device: '2026-12-09T08:23:44.000Z',
+            received_at: '2026-12-09T08:23:44.763Z',
+            sequence_no: 53,
+          },
+        ],
+      })),
+    });
+
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+
+    expect(await screen.findByText('Cửa thùng (Siêu âm)')).toBeTruthy();
+    expect(screen.getByText('Đang mở')).toBeTruthy();
+    expect(screen.getByText('Mở 4 · Đóng 3')).toBeTruthy();
+    expect(screen.getByText('Hoạt động tốt')).toBeTruthy();
+    expect(screen.getByText('Mở (24,5 cm)')).toBeTruthy();
+    expect(screen.getByText('Mất tín hiệu / chưa gắn')).toBeTruthy();
+  });
 });
 
