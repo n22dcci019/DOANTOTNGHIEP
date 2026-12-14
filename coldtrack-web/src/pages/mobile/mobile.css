@@ -493,6 +493,9 @@
 }
 
 .cm-login-brand {
+  align-self: center;
+  text-decoration: none;
+  user-select: none;
   display: flex;
   align-items: center;
   justify-content: center;

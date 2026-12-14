@@ -29,7 +29,7 @@ export function MobileLoginView() {
 
   return (
     <div className="cm-login-wrap">
-      <div className="cm-login-brand">
+      <Link className="cm-login-brand" to="/" state={{ showLanding: true }} aria-label="ColdTrack – Về trang chủ">
         <div className="cm-login-logo">
           <Snowflake size={28} />
         </div>
@@ -37,7 +37,7 @@ export function MobileLoginView() {
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#0f172a' }}>ColdTrack</h1>
           <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>Giám sát chuỗi cung ứng lạnh</p>
         </div>
-      </div>
+      </Link>
 
       <form
         className="cm-card"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Package, PlusCircle, Truck, Users, AlertTriangle, History, FileText, Settings, PanelLeftClose, PanelLeftOpen, Snowflake, LogOut, X } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { useOptionalAdmin } from '../../services/AdminContext';
@@ -9,6 +9,7 @@ import { MOCK_THONG_KE } from '../../mock/data';
 export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const { currentUser, logout } = useAuth(); const context = useOptionalAdmin(); const customer = useOptionalCustomer(); const driver = useOptionalDriver();
   const [collapsed, setCollapsed] = useState(false); const navigate = useNavigate();
+  const { pathname, search, hash } = useLocation();
   const sidebar = useRef<HTMLElement>(null);
   const closeMenu = useRef(onClose);
   useEffect(() => { closeMenu.current = onClose; }, [onClose]);
@@ -49,7 +50,30 @@ export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: (
   ] : currentUser.vaiTro === 'khach-hang' ? [
     { name: 'Lô hàng của tôi', path: '/kh/lo-hang', icon: Package }, { name: 'Tạo lô hàng', path: '/kh/tao-lo-hang', icon: PlusCircle }, { name: 'Lịch sử', path: '/kh/lich-su', icon: History }, { name: 'Cài đặt', path: '/kh/cai-dat', icon: Settings },
   ] : [ { name: 'Chuyến hiện tại', path: '/tx/chuyen', icon: Truck }, { name: 'Lịch sử chuyến', path: '/tx/lich-su', icon: History }, { name: 'Cảnh báo của chuyến', path: '/tx/canh-bao', icon: AlertTriangle, badge: driver?.data?.alerts.filter(item => !item.daXuLy && item.mucDo !== 'Thông tin').length ?? 0 }, { name: 'Cài đặt', path: '/tx/cai-dat', icon: Settings } ];
-  return <>{open && <button className="admin-menu-backdrop" aria-label="Đóng menu" onClick={onClose} />}<aside ref={sidebar} inert={mobile && !open} aria-hidden={mobile && !open ? true : undefined} className={`admin-sidebar ${collapsed ? 'collapsed' : ''} ${open ? 'mobile-open' : ''}`}><div className="admin-brand"><div className="admin-brand-logo"><Snowflake size={20} /></div><div className="admin-brand-text"><strong>Cold<span>Track</span></strong><small>LOGISTICS INTELLIGENCE</small></div><button className="admin-icon sidebar-collapse" aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button><button className="admin-icon sidebar-mobile-close" aria-label="Đóng thanh bên" onClick={onClose}><X size={18} /></button></div><nav aria-label="Menu chính">{items.map(item => <NavLink key={item.path} to={item.path} end={item.path === '/admin'} aria-label={item.name} title={item.name} onClick={onClose}><item.icon size={19} /><span className="admin-nav-label">{item.name}</span>{'badge' in item && item.badge != null && <span className="admin-nav-badge">{item.badge}</span>}</NavLink>)}</nav><div className="admin-sidebar-user"><span className="admin-avatar">{profile.ten.split(' ').map(word => word[0]).slice(-2).join('')}</span><div className="admin-brand-text"><strong>{profile.ten}</strong><small>{profile.nhanHienThi}</small></div><button className="admin-icon" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => { logout(); navigate('/login'); }}><LogOut size={18} /></button></div></aside></>;
+  return <>{open && <button className="admin-menu-backdrop" aria-label="Đóng menu" onClick={onClose} />}<aside ref={sidebar} inert={mobile && !open} aria-hidden={mobile && !open ? true : undefined} className={`admin-sidebar ${collapsed ? 'collapsed' : ''} ${open ? 'mobile-open' : ''}`}>
+    <div className="admin-brand">
+      <Link
+        className="admin-brand-home"
+        to="/"
+        state={{ showLanding: true, returnTo: pathname + search + hash, userId: currentUser.id }}
+        aria-label="ColdTrack – Về trang chủ"
+        title="Về trang chủ ColdTrack"
+        onClick={onClose}
+      >
+        <span className="admin-brand-logo"><Snowflake size={20} /></span>
+        <span className="admin-brand-text">
+          <strong>Cold<span>Track</span></strong>
+          <small>LOGISTICS INTELLIGENCE</small>
+        </span>
+      </Link>
+      <button className="admin-icon sidebar-collapse" aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={() => setCollapsed(!collapsed)}>
+        {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+      </button>
+      <button className="admin-icon sidebar-mobile-close" aria-label="Đóng thanh bên" onClick={onClose}>
+        <X size={18} />
+      </button>
+    </div>
+    <nav aria-label="Menu chính">{items.map(item => <NavLink key={item.path} to={item.path} end={item.path === '/admin'} aria-label={item.name} title={item.name} onClick={onClose}><item.icon size={19} /><span className="admin-nav-label">{item.name}</span>{'badge' in item && item.badge != null && <span className="admin-nav-badge">{item.badge}</span>}</NavLink>)}</nav><div className="admin-sidebar-user"><span className="admin-avatar">{profile.ten.split(' ').map(word => word[0]).slice(-2).join('')}</span><div className="admin-brand-text"><strong>{profile.ten}</strong><small>{profile.nhanHienThi}</small></div><button className="admin-icon" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => { logout(); navigate('/login'); }}><LogOut size={18} /></button></div></aside></>;
 }
 
 

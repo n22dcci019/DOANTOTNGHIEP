@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LiveDevicesPanel } from './LiveDevicesPanel';
+import { getTelemetryWindow } from '../../services/devicesApi';
 import type { DevicesApiClient, LiveDeviceLatestState, LiveDeviceSummary, LiveTelemetryResponse } from '../../services/devicesApi';
 
 afterEach(cleanup);
@@ -205,6 +206,24 @@ function createFakeApi(overrides: Partial<DevicesApiClient> = {}): DevicesApiCli
   };
 }
 
+describe('getTelemetryWindow', () => {
+  it('includes all readings once across the API limit and excludes the next window', async () => {
+    const start = Date.parse('2026-01-01T00:00:00.000Z');
+    const api = createFakeApi();
+    const template = (await api.getTelemetry(ct001.id)).items[0];
+    const rows = Array.from({ length: 721 }, (_, i) => ({
+      ...template, id: String(i), received_at: new Date(start + i * 5000).toISOString(),
+    })).reverse();
+    api.getTelemetry = async (_, limit, __, range) => ({
+      ...range!,
+      items: rows.filter(row => row.received_at >= range!.from && row.received_at <= range!.to).slice(0, limit),
+    });
+
+    const points = await getTelemetryWindow(api, ct001.id, start, start + 3_600_000, new AbortController().signal);
+    expect(points.map(row => row.id)).toEqual(rows.slice(1).map(row => row.id));
+  });
+});
+
 describe('LiveDevicesPanel', () => {
   it('defaults to CT-001 real hardware, renders live temperature, chart, and readings table', async () => {
     const api = createFakeApi();
@@ -222,6 +241,79 @@ describe('LiveDevicesPanel', () => {
     });
     expect(await screen.findByText('Nhiệt độ SIM-01')).toBeTruthy();
     expect(screen.getAllByText('-19,2 °C').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps the selected Vietnam-time log and plot in sync across live refreshes and navigation', async () => {
+    const api = createFakeApi();
+    const live = await api.getTelemetry(ct001.id);
+    const getTelemetry = vi.fn<DevicesApiClient['getTelemetry']>(async (_, __, ___, range) => {
+      if (!range) return live;
+      return {
+        ...range,
+        items: [{
+          ...live.items[0], received_at: range.from, measured_at_device: null,
+          temperature_c: -12.8, sequence_no: 19,
+        }],
+      };
+    });
+    render(<LiveDevicesPanel api={{ ...api, getTelemetry }} pollIntervalMs={0} />);
+    await screen.findByText('#54');
+    fireEvent.change(screen.getByLabelText('Xem từ (giờ Việt Nam)'), { target: { value: '2026-10-04T00:05' } });
+    fireEvent.change(screen.getByLabelText('Khoảng thời gian'), { target: { value: '1800000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xem log' }));
+
+    expect(await screen.findByText('#19')).toBeTruthy();
+    expect(getTelemetry.mock.calls.at(-1)?.[3]).toEqual({
+      from: '2026-10-03T17:05:00.000Z', to: '2026-10-03T17:35:00.000Z',
+    });
+    expect(screen.getByRole('img', { name: /Biểu đồ nhiệt độ lịch sử.*-12,8 °C/ })).toBeTruthy();
+    expect(screen.queryByText('#54')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
+    await waitFor(() => expect(getTelemetry).toHaveBeenCalledTimes(3));
+    expect(screen.getByText('#19')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cũ hơn' }));
+    expect(await screen.findByText('23:35:00 03/10/2026')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mới hơn' }));
+    expect(await screen.findByText('00:05:00 04/10/2026')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mới nhất' }));
+    expect(await screen.findByText('#54')).toBeTruthy();
+    expect(screen.queryByText('#19')).toBeNull();
+  });
+
+  it('can find an old log even when the last 24 hours are empty', async () => {
+    const api = createFakeApi();
+    const stored = await api.getTelemetry(ct001.id);
+    const getTelemetry = vi.fn<DevicesApiClient['getTelemetry']>(async (_, __, ___, range) =>
+      range ? stored : { ...stored, items: [] },
+    );
+    render(<LiveDevicesPanel api={{ ...api, getTelemetry }} pollIntervalMs={0} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tìm mẫu cũ hơn' }));
+    expect(await screen.findByText('#54')).toBeTruthy();
+    expect(getTelemetry.mock.calls[1][3]?.from).toBe('1970-01-01T00:00:00.000Z');
+    expect(getTelemetry.mock.calls[2][3]?.to).toBe('2026-12-09T08:23:54.764Z');
+  });
+
+  it('cancels pending history requests on return to live or a device switch', async () => {
+    const api = createFakeApi();
+    const pending: AbortSignal[] = [];
+    const getTelemetry: DevicesApiClient['getTelemetry'] = (id, limit, signal, range) => {
+      if (!range || !signal) return api.getTelemetry(id, limit, signal);
+      pending.push(signal);
+      return new Promise(resolve => {
+        signal.addEventListener('abort', () => resolve({ ...range, items: [] }), { once: true });
+      });
+    };
+    render(<LiveDevicesPanel api={{ ...api, getTelemetry }} pollIntervalMs={0} />);
+    await screen.findByText('#54');
+    fireEvent.click(screen.getByRole('button', { name: 'Cũ hơn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mới nhất' }));
+    expect(pending[0].aborted).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cũ hơn' }));
+    fireEvent.change(screen.getByLabelText('Chọn thiết bị IoT'), { target: { value: sim01.id } });
+    expect(await screen.findByText('#12')).toBeTruthy();
+    expect(pending[1].aborted).toBe(true);
+    expect(screen.queryByText('#54')).toBeNull();
   });
 
   it('shows error state and recovers on retry', async () => {

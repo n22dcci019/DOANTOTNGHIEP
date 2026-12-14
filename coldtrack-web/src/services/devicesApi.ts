@@ -100,10 +100,13 @@ export interface LiveTelemetryPoint {
   sequence_no: number | null;
 }
 
-export interface LiveTelemetryResponse {
-  items: LiveTelemetryPoint[];
+export interface TelemetryRange {
   from: string;
   to: string;
+}
+
+export interface LiveTelemetryResponse extends TelemetryRange {
+  items: LiveTelemetryPoint[];
 }
 
 export type RelayCommandInput =
@@ -174,11 +177,39 @@ export interface DevicesApiClient {
   hasSession(): Promise<boolean>;
   listDevices(signal?: AbortSignal): Promise<LiveDeviceSummary[]>;
   getLatestState(deviceId: string, signal?: AbortSignal): Promise<LiveDeviceLatestState>;
-  getTelemetry(deviceId: string, limit?: number, signal?: AbortSignal): Promise<LiveTelemetryResponse>;
+  getTelemetry(deviceId: string, limit?: number, signal?: AbortSignal, range?: TelemetryRange): Promise<LiveTelemetryResponse>;
   sendRelayCommand(deviceId: string, input: RelayCommandInput, signal?: AbortSignal): Promise<RelayCommandResponse>;
   sendTemperatureConfig?(deviceId: string, input: DeviceTemperatureConfigInput, signal?: AbortSignal): Promise<DeviceTemperatureConfigResponse>;
   getCommandStatus(commandId: string, signal?: AbortSignal): Promise<DeviceCommandStatus>;
   listRelayCommands?(deviceId: string, signal?: AbortSignal): Promise<DeviceRelayCommandHistoryItem[]>;
+}
+
+const TELEMETRY_PAGE_LIMIT = 500;
+
+// The API filters by server receipt time, newest first, with both endpoints inclusive.
+// Use half-open windows so a sample on the boundary belongs to exactly one page.
+export async function getTelemetryWindow(
+  api: DevicesApiClient,
+  deviceId: string,
+  from: number,
+  to: number,
+  signal: AbortSignal,
+): Promise<LiveTelemetryPoint[]> {
+  const { items } = await api.getTelemetry(deviceId, TELEMETRY_PAGE_LIMIT, signal, {
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+  });
+  signal.throwIfAborted();
+  if (items.length < TELEMETRY_PAGE_LIMIT) {
+    return items.filter(item => Date.parse(item.received_at) < to);
+  }
+
+  // A full page can hide older samples, including ones sharing a timestamp.
+  const middle = Math.floor((from + to) / 2);
+  if (middle === from) throw new Error('Có quá nhiều mẫu trong cùng một mili giây để tải đủ nhật ký.');
+  const newer = await getTelemetryWindow(api, deviceId, middle, to, signal);
+  const older = await getTelemetryWindow(api, deviceId, from, middle, signal);
+  return newer.concat(older);
 }
 
 export function toNullableNumber(value: unknown): number | null {
@@ -308,9 +339,10 @@ export const devicesApi: DevicesApiClient = {
     const raw = await fetchJson<Record<string, unknown>>(`/api/v1/devices/${encodeURIComponent(deviceId)}/latest-state`, signal);
     return normalizeLatestState(raw);
   },
-  async getTelemetry(deviceId, limit = 60, signal) {
+  async getTelemetry(deviceId, limit = 60, signal, range) {
+    const query = new URLSearchParams({ limit: String(limit), ...range });
     const raw = await fetchJson<{ items?: Record<string, unknown>[]; from?: string; to?: string }>(
-      `/api/v1/devices/${encodeURIComponent(deviceId)}/telemetry?limit=${limit}`,
+      `/api/v1/devices/${encodeURIComponent(deviceId)}/telemetry?${query}`,
       signal,
     );
     return {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeftRight,
@@ -17,6 +17,8 @@ import {
 import { Badge } from '../common/Badge';
 import { StatCard } from '../common/StatCard';
 import { Panel, StatePanel } from './AdminUI';
+import { DeviceTemperatureHistory } from './DeviceTemperatureHistory';
+import { formatDateTimeVi, formatDistanceCmVi, formatDoorSensorStatusLabel } from './deviceFormat';
 import { RealtimeDeviceMap } from '../map/RealtimeDeviceMap';
 import { nextSimulatedPoint, type SimulatedGpsPoint } from '../../utils/gpsSimulator';
 import { devicesApi, pickPreferredDevice, resolveEffectiveConnectionState } from '../../services/devicesApi';
@@ -30,157 +32,6 @@ import { numberVi, temperatureVi } from '../../services/adminTypes';
 import { formatVnTruckPlate } from '../../services/vehiclePlate';
 
 const POLL_INTERVAL_MS = 10000;
-
-function formatDateTimeVi(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(date);
-}
-
-function formatTimeOnlyVi(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(date);
-}
-
-function formatDoorSensorStatusLabel(status: string | null | undefined): string {
-  switch (status) {
-    case 'ok':
-      return 'Hoạt động tốt';
-    case 'no_echo_or_disconnected':
-      return 'Mất tín hiệu / chưa gắn';
-    case 'out_of_range':
-      return 'Ngoài phạm vi đo';
-    case 'non_finite':
-      return 'Lỗi đọc dữ liệu';
-    case 'not_sampled':
-      return 'Chưa lấy mẫu';
-    default:
-      return 'Chưa có dữ liệu';
-  }
-}
-
-function formatDistanceCmVi(distanceCm: number | null | undefined): string {
-  if (distanceCm === null || distanceCm === undefined || !Number.isFinite(distanceCm)) return '—';
-  return `${numberVi(distanceCm, 1)} cm`;
-}
-
-function LiveTemperatureChart({ points }: { points: LiveTelemetryPoint[] }) {
-  const valid = useMemo(
-    () =>
-      [...points]
-        .filter((item): item is LiveTelemetryPoint & { temperature_c: number } => item.temperature_c !== null)
-        .reverse(),
-    [points],
-  );
-
-  if (!valid.length) {
-    return <StatePanel type="empty" message="Thiết bị chưa có mẫu nhiệt độ hợp lệ trong 24 giờ qua." />;
-  }
-
-  const values = valid.map(item => item.temperature_c);
-  const rawMin = Math.min(...values);
-  const rawMax = Math.max(...values);
-  const pad = Math.max(1, (rawMax - rawMin) * 0.15);
-  const low = Math.floor((rawMin - pad) * 10) / 10;
-  const high = Math.ceil((rawMax + pad) * 10) / 10;
-  const span = Math.max(0.5, high - low);
-
-  const left = 54;
-  const right = 620;
-  const top = 18;
-  const bottom = 162;
-  const width = right - left;
-  const height = bottom - top;
-
-  const xAt = (index: number) =>
-    valid.length === 1 ? left + width / 2 : left + (index / (valid.length - 1)) * width;
-  const yAt = (temp: number) => bottom - ((temp - low) / span) * height;
-
-  const linePoints = valid.map((item, index) => `${xAt(index).toFixed(1)},${yAt(item.temperature_c).toFixed(1)}`).join(' ');
-  const areaPoints = `${xAt(0).toFixed(1)},${bottom} ${linePoints} ${xAt(valid.length - 1).toFixed(1)},${bottom}`;
-  const ticks = [low, low + span / 2, high];
-  const labelStep = Math.max(1, Math.ceil(valid.length / 5));
-
-  return (
-    <div className="admin-chart">
-      <svg
-        viewBox="0 0 640 192"
-        role="img"
-        aria-label={`Biểu đồ nhiệt độ trực tiếp từ thiết bị, dao động từ ${temperatureVi(rawMin)} đến ${temperatureVi(rawMax)}`}
-      >
-        <defs>
-          <linearGradient id="live-temp-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#2563eb" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        {ticks.map(tick => (
-          <g key={tick}>
-            <line x1={left} x2={right} y1={yAt(tick)} y2={yAt(tick)} stroke="#e2e8f0" strokeDasharray="4 4" />
-            <text x="4" y={yAt(tick) + 4} fontSize="11" fill="#64748b">
-              {numberVi(tick, 1)}°C
-            </text>
-          </g>
-        ))}
-        {valid.length > 1 && <polygon points={areaPoints} fill="url(#live-temp-fill)" />}
-        {valid.length > 1 && (
-          <polyline points={linePoints} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />
-        )}
-        {valid.map((item, index) => {
-          const isLatest = index === valid.length - 1;
-          const cx = xAt(index);
-          const cy = yAt(item.temperature_c);
-          return (
-            <circle
-              key={item.id || `${index}-${item.received_at}`}
-              cx={cx}
-              cy={cy}
-              r={isLatest ? 5 : 3}
-              fill={isLatest ? '#1d4ed8' : '#60a5fa'}
-              stroke="white"
-              strokeWidth="1.5"
-            >
-              <title>
-                {`#${item.sequence_no ?? '—'} · ${temperatureVi(item.temperature_c)} · ${formatDateTimeVi(item.measured_at_device ?? item.received_at)}`}
-              </title>
-            </circle>
-          );
-        })}
-        {valid.map((item, index) =>
-          index % labelStep === 0 || index === valid.length - 1 ? (
-            <text
-              key={`lbl-${item.id || index}`}
-              x={xAt(index)}
-              y="182"
-              fontSize="10"
-              textAnchor={index === 0 ? 'start' : index === valid.length - 1 ? 'end' : 'middle'}
-              fill="#64748b"
-            >
-              {formatTimeOnlyVi(item.measured_at_device ?? item.received_at)}
-            </text>
-          ) : null,
-        )}
-      </svg>
-      <p className="admin-muted">
-        Đang hiển thị {numberVi(valid.length)} mẫu đo thật gần nhất (từ trái sang phải: cũ → mới). Di chuột vào từng điểm để xem chi tiết.
-      </p>
-    </div>
-  );
-}
 
 export function LiveDevicesPanel({
   api = devicesApi,
@@ -212,6 +63,7 @@ export function LiveDevicesPanel({
   const [tempFeedback, setTempFeedback] = useState<{ tone: 'info' | 'success' | 'error'; text: string } | null>(null);
   const simStepRef = useRef(0);
   const selectedRef = useRef('');
+  const snapshotRequest = useRef(0);
   const commandAbortRef = useRef<AbortController | null>(null);
   const tempAbortRef = useRef<AbortController | null>(null);
 
@@ -221,11 +73,13 @@ export function LiveDevicesPanel({
 
   const loadSnapshot = useCallback(
     async (explicitDeviceId?: string, signal?: AbortSignal) => {
+      const request = ++snapshotRequest.current;
+      const isCurrent = () => request === snapshotRequest.current && !signal?.aborted;
       setLoading(true);
       setError('');
       try {
         const list = await api.listDevices(signal);
-        if (signal?.aborted) return;
+        if (!isCurrent()) return;
         setDevices(list);
         const currentId = explicitDeviceId ?? selectedRef.current;
         const chosen =
@@ -241,6 +95,9 @@ export function LiveDevicesPanel({
         }
 
         if (chosen.id !== selectedRef.current) {
+          setLatest(null);
+          setTelemetry([]);
+          setLastSyncedAt(null);
           selectedRef.current = chosen.id;
           setSelectedId(chosen.id);
         }
@@ -249,15 +106,15 @@ export function LiveDevicesPanel({
           api.getLatestState(chosen.id, signal),
           api.getTelemetry(chosen.id, 60, signal),
         ]);
-        if (signal?.aborted) return;
+        if (!isCurrent()) return;
         setLatest(stateResult);
         setTelemetry(telemetryResult.items);
         setLastSyncedAt(new Date().toISOString());
       } catch (failure) {
-        if (signal?.aborted) return;
+        if (!isCurrent()) return;
         setError(failure instanceof Error ? failure.message : 'Không thể tải dữ liệu trực tiếp từ API.');
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (request === snapshotRequest.current) setLoading(false);
       }
     },
     [api],
@@ -278,12 +135,12 @@ export function LiveDevicesPanel({
   }, [api, loadSnapshot]);
 
   useEffect(() => {
-    if (!sessionReady || !autoRefresh || pollIntervalMs <= 0) return;
+    if (!sessionReady || !autoRefresh || loading || pollIntervalMs <= 0) return;
     const timer = window.setInterval(() => {
       void loadSnapshot();
     }, pollIntervalMs);
     return () => window.clearInterval(timer);
-  }, [sessionReady, autoRefresh, pollIntervalMs, loadSnapshot]);
+  }, [sessionReady, autoRefresh, loading, pollIntervalMs, loadSnapshot]);
 
   useEffect(() => {
     if (!simulatingGps) return;
@@ -322,6 +179,9 @@ export function LiveDevicesPanel({
     setTempDirty(false);
     setTargetMinInput('');
     setTargetMaxInput('');
+    setLatest(null);
+    setTelemetry([]);
+    setLastSyncedAt(null);
     setSelectedId(nextId);
     selectedRef.current = nextId;
     void loadSnapshot(nextId);
@@ -634,13 +494,13 @@ export function LiveDevicesPanel({
           </div>
         }
       >
-        {error ? (
-          <StatePanel type="error" message={error} retry={() => void loadSnapshot()} />
-        ) : !selectedDevice && loading ? (
-          <StatePanel type="loading" message="Đang tải dữ liệu thiết bị từ máy chủ API…" />
-        ) : !selectedDevice ? (
-          <StatePanel type="empty" message="Chưa có thiết bị IoT nào trong hệ thống." />
-        ) : (
+        {error && <StatePanel type="error" message={error} retry={() => void loadSnapshot()} />}
+        {!selectedDevice && !error && (
+          loading
+            ? <StatePanel type="loading" message="Đang tải dữ liệu thiết bị từ máy chủ API…" />
+            : <StatePanel type="empty" message="Chưa có thiết bị IoT nào trong hệ thống." />
+        )}
+        {selectedDevice && (
           <div className="admin-stack">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -1117,94 +977,14 @@ export function LiveDevicesPanel({
               />
             </div>
 
-            <div>
-              <h3 style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', marginBottom: 10 }}>
-                Biểu đồ nhiệt độ thời gian thực ({selectedDevice.device_code})
-              </h3>
-              <LiveTemperatureChart points={telemetry} />
-            </div>
-
-            {telemetry.length > 0 && (
-              <div>
-                <h3 style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', marginBottom: 10 }}>
-                  10 mẫu đo mới nhất từ thiết bị ({selectedDevice.device_code})
-                </h3>
-                <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 10 }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                    <thead>
-                      <tr style={{ background: '#f8fafc', textAlign: 'left', color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>
-                        <th style={{ padding: '10px 12px' }}>STT gói (#Seq)</th>
-                        <th style={{ padding: '10px 12px' }}>Nhiệt độ</th>
-                        <th style={{ padding: '10px 12px' }}>Đo tại ESP32</th>
-                        <th style={{ padding: '10px 12px' }}>Server nhận</th>
-                        <th style={{ padding: '10px 12px' }}>Relay</th>
-                        <th style={{ padding: '10px 12px' }}>Chế độ</th>
-                        <th style={{ padding: '10px 12px' }}>Cửa / Siêu âm</th>
-                        <th style={{ padding: '10px 12px' }}>Trạng thái dải</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {telemetry.slice(0, 10).map(row => (
-                        <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '9px 12px', fontWeight: 600, color: '#0f172a' }}>
-                            {row.sequence_no !== null ? `#${numberVi(row.sequence_no)}` : '—'}
-                          </td>
-                          <td style={{ padding: '9px 12px', fontWeight: 600, color: '#1d4ed8' }}>
-                            {temperatureVi(row.temperature_c ?? undefined)}
-                          </td>
-                          <td style={{ padding: '9px 12px', color: '#334155' }}>
-                            {formatDateTimeVi(row.measured_at_device)}
-                          </td>
-                          <td style={{ padding: '9px 12px', color: '#64748b' }}>
-                            {formatDateTimeVi(row.received_at)}
-                          </td>
-                          <td style={{ padding: '9px 12px', color: '#334155' }}>
-                            {row.relay_state ? row.relay_state.toUpperCase() : '—'}
-                          </td>
-                          <td style={{ padding: '9px 12px', color: '#334155' }}>
-                            {row.control_mode ? row.control_mode.toUpperCase() : '—'}
-                          </td>
-                          <td style={{ padding: '9px 12px' }}>
-                            {row.door_open === true ? (
-                              <Badge
-                                label={
-                                  row.door_distance_cm != null
-                                    ? `Mở (${formatDistanceCmVi(row.door_distance_cm)})`
-                                    : 'Đang mở'
-                                }
-                                variant="orange"
-                              />
-                            ) : row.door_open === false ? (
-                              <Badge
-                                label={
-                                  row.door_distance_cm != null
-                                    ? `Đóng (${formatDistanceCmVi(row.door_distance_cm)})`
-                                    : 'Đã đóng'
-                                }
-                                variant="green"
-                              />
-                            ) : row.door_sensor_status && row.door_sensor_status !== 'ok' ? (
-                              <Badge
-                                label={formatDoorSensorStatusLabel(row.door_sensor_status)}
-                                variant="red"
-                              />
-                            ) : (
-                              <span className="admin-muted">—</span>
-                            )}
-                          </td>
-                          <td style={{ padding: '9px 12px' }}>
-                            <Badge
-                              label={row.out_of_range ? 'Ngoài dải chuẩn' : 'Trong ngưỡng'}
-                              variant={row.out_of_range ? 'orange' : 'green'}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+            <DeviceTemperatureHistory
+              key={`history-${selectedDevice.id}`}
+              device={selectedDevice}
+              api={api}
+              livePoints={telemetry}
+              lastSyncedAt={lastSyncedAt}
+              loading={loading && !lastSyncedAt}
+            />
           </div>
         )}
       </Panel>

@@ -53,11 +53,13 @@ const HomeRedirect: React.FC = () => {
 function OverviewAlias() { const location = useLocation(); return <Navigate to={'/admin' + location.search + location.hash} replace />; }
 
 function RootRoute() {
+  const { state, hash } = useLocation();
   const isAppMode =
     typeof window !== 'undefined' &&
     (window.navigator.userAgent.includes('ColdTrackAndroid') ||
       Boolean(window.matchMedia?.('(display-mode: standalone)').matches));
-  return isAppMode ? <Navigate to="/login" replace /> : <LandingPage />;
+  // In-page section links use a hash and may drop the original navigation state.
+  return isAppMode && !state?.showLanding && !hash ? <Navigate to="/login" replace /> : <LandingPage />;
 }
 
 export const App: React.FC = () => {

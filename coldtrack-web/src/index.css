@@ -11,6 +11,25 @@
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    cursor: default;
+    caret-color: transparent;
+  }
+
+  :where(input, textarea):read-write {
+    cursor: text;
+    caret-color: auto;
+  }
+
+  :where(input, textarea)[readonly] {
+    cursor: default;
+  }
+
+  :where(a[href], button, select, summary, [role="button"], input[type="checkbox"], input[type="radio"], input[type="range"]) {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: not-allowed;
   }
 
   #root {

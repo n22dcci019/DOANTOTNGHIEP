@@ -6,7 +6,15 @@ import { AUTH_MOCK } from '../../mock/auth';
 import './auth.css';
 
 export function AuthLogo() {
-  return <div className="auth-logo"><span className="auth-logo-icon"><Snowflake size={24} /></span><span><strong>Cold<span>Track</span></strong><small>LOGISTICS INTELLIGENCE</small></span></div>;
+  return (
+    <Link className="auth-logo" to="/" state={{ showLanding: true }} aria-label="ColdTrack – Về trang chủ">
+      <span className="auth-logo-icon"><Snowflake size={24} /></span>
+      <span>
+        <strong>Cold<span>Track</span></strong>
+        <small>LOGISTICS INTELLIGENCE</small>
+      </span>
+    </Link>
+  );
 }
 export function BackToLogin() { return <Link className="auth-back" to="/login"><ArrowLeft size={16} />Quay lại đăng nhập</Link>; }
 export function AuthLayout({ children, register = false, back = false }: { children: ReactNode; register?: boolean; back?: boolean }) {

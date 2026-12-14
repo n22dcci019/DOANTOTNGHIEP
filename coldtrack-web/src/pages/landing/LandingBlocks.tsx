@@ -1,5 +1,4 @@
 ﻿import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Activity, ArrowRight, Bell, Check, CheckCircle2, ChevronDown, Globe, MapPin, Network, Satellite, ShieldCheck, Snowflake, Star, Thermometer, Truck, Wifi, FileText, Radio, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { landingContent as copy } from '../../content/landing';
@@ -10,7 +9,14 @@ import { Badge } from '../../components/common/Badge';
 import { trangThaiNhietDo } from '../../rules/nhietDo';
 const icons: Record<string, LucideIcon> = { activity: Activity, bell: Bell, check: CheckCircle2, file: FileText, globe: Globe, network: Network, pin: MapPin, satellite: Satellite, sensor: Radio, thermometer: Thermometer, truck: Truck };
 export function LandingIcon({ name, size = 22 }: { name: string; size?: number }) { const Icon = icons[name] ?? Snowflake; return <Icon size={size} aria-hidden="true" />; }
-export function LandingLogo() { return <Link to="/" className="landing-logo" aria-label={copy.brand.name}><span><Snowflake size={22} /></span><strong>{copy.brand.first}<b>{copy.brand.last}</b></strong></Link>; }
+export function LandingLogo() {
+  return (
+    <a href="#trang-chu" className="landing-logo" aria-label={copy.brand.name}>
+      <span><Snowflake size={22} /></span>
+      <strong>{copy.brand.first}<b>{copy.brand.last}</b></strong>
+    </a>
+  );
+}
 export function SectionHeading({ title, description, eyebrow }: { title: string; description?: string; eyebrow?: string }) { return <div className="landing-section-heading">{eyebrow && <span className="landing-eyebrow">{eyebrow}</span>}<h2>{title}</h2>{description && <p>{description}</p>}</div>; }
 export function FeatureCard({ item }: { item: { icon: string; title: string; description: string } }) { return <article className="landing-feature-card"><span className="landing-icon-box"><LandingIcon name={item.icon} /></span><div><h3>{item.title}</h3><p>{item.description}</p></div></article>; }
 export function ProcessStep({ item }: { item: { number: string; icon: string; title: string; description: string } }) { return <article className="landing-process-step"><div><span>{item.number}</span><LandingIcon name={item.icon} size={26} /></div><h3>{item.title}</h3><p>{item.description}</p></article>; }
