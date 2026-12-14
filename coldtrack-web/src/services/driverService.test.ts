@@ -67,7 +67,7 @@ describe('B4 driver service and business rules', () => {
 });
 describe('B4 driver validation', () => {
   const snapshot = createAdminMockData(); const config = driverMockConfig(snapshot.settings!.temperature, snapshot.pageSize);
-  it.each([{ min: '', max: '-18' }, { min: '-30', max: '-18' }, { min: '-20', max: '-14' }, { min: '-18', max: '-20' }, { min: 'Infinity', max: '-18' }])('rejects invalid range $min to $max', input => expect(Object.keys(validateDriverAdjustment({ ...input, reason: 'Kiểm tra' }, config)).length).toBeGreaterThan(0));
+  it.each([{ min: '', max: '-18' }, { min: '-30', max: '-18' }, { min: '-20', max: '26' }, { min: '-18', max: '-20' }, { min: 'Infinity', max: '-18' }])('rejects invalid range $min to $max', input => expect(Object.keys(validateDriverAdjustment({ ...input, reason: 'Kiểm tra' }, config)).length).toBeGreaterThan(0));
   it('accepts exact configured boundaries and requires audit reason', () => { expect(validateDriverAdjustment({ min: String(config.temperature.min), max: String(config.temperature.max), reason: 'Kiểm tra dàn lạnh' }, config)).toEqual({}); expect(validateDriverAdjustment({ min: '-20', max: '-18', reason: '' }, config).reason).toBeTruthy(); });
   it('validates configured incident types and description length', () => { expect(validateDriverIncident({ type: 'other', description: 'Mô tả sự cố' }, config)).toEqual({}); expect(validateDriverIncident({ type: 'unknown', description: 'x'.repeat(config.maxNotesLength + 1) }, config)).toHaveProperty('type'); });
 });

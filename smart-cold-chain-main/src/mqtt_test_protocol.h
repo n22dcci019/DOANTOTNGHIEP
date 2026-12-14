@@ -10,8 +10,23 @@ static_assert(MQTT_TEST_BAD_TLS_NAME == 0 || MQTT_TEST_BAD_TLS_NAME == 1, "TLS t
 
 namespace MqttTest {
 static constexpr const char *DEVICE_CODE = "CT-001";
+// Verified on physical CT-001 hardware: GPIO32=HIGH turns relay/TEC ON, GPIO32=LOW turns it OFF.
+static constexpr bool RELAY_ACTIVE_LOW = false;
+inline void applyRelayState(JsonDocument &d, bool relayOn) {
+  const bool gpioHigh = RELAY_ACTIVE_LOW ? !relayOn : relayOn;
+  d["relay_state"] = relayOn ? "on" : "off";
+  d["sensor_status"]["relay_gpio"] = gpioHigh ? "GPIO32=HIGH (commanded)" : "GPIO32=LOW (commanded)";
+}
 static constexpr const char *tlsServerName() {
   return MQTT_TEST_BAD_TLS_NAME ? "not-mosquitto.invalid" : "mosquitto";
+}
+static constexpr const char *tlsServerName(const char *brokerHost, const char *overrideName = nullptr) {
+  return MQTT_TEST_BAD_TLS_NAME
+      ? "not-mosquitto.invalid"
+      : (overrideName && overrideName[0] ? overrideName : brokerHost);
+}
+inline bool isPlaceholder(const char *value) {
+  return !value || !value[0] || std::strstr(value, "REPLACE_WITH_") != nullptr;
 }
 
 inline void buildStatus(JsonDocument &d, const char *boot, const char *connection,
@@ -41,7 +56,6 @@ inline void buildTelemetry(JsonDocument &d, const char *boot, const char *messag
   d["temperature_c"] = nullptr;
   d["humidity_pct"] = nullptr;
   d["door_open"] = nullptr;
-  d["relay_state"] = "off";  // Commanded HIGH, not measured relay feedback.
   d["control_mode"] = nullptr;
   d["manual_expires_at"] = nullptr;
   d["gps"]["fix"] = false;
@@ -52,7 +66,7 @@ inline void buildTelemetry(JsonDocument &d, const char *boot, const char *messag
   d["sensor_status"]["door_open"] = "not_sampled";
   d["sensor_status"]["gps"] = "not_sampled";
   d["sensor_status"]["relay_feedback"] = "not_measured";
-  d["sensor_status"]["relay_gpio"] = "GPIO32=HIGH (commanded)";
+  applyRelayState(d, false);
 }
 
 inline bool matchesSyncAck(const JsonDocument &d, const char *message) {

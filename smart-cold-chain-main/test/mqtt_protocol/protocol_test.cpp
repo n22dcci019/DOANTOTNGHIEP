@@ -31,11 +31,18 @@ int main() {
     assert(d[field].isNull());
   }
   assert(d["relay_state"] == "off");
+  assert(d["sensor_status"]["relay_gpio"] == "GPIO32=LOW (commanded)");
   assert(d["gps"]["fix"] == false);
   assert(d["sensor_status"]["relay_feedback"] == "not_measured");
   assert(d["is_backfill"] == false);
   assert(d["sensor_status"]["temperature_c"] == "not_sampled");
   emit("telemetry", d);
+  applyRelayState(d, true);
+  assert(d["relay_state"] == "on");
+  assert(d["sensor_status"]["relay_gpio"] == "GPIO32=HIGH (commanded)");
+  applyRelayState(d, false);
+  assert(d["relay_state"] == "off");
+  assert(d["sensor_status"]["relay_gpio"] == "GPIO32=LOW (commanded)");
 
   JsonDocument ack;
   ack["schema_version"] = 1;
@@ -59,7 +66,13 @@ int main() {
   assert(!matchesSyncAck(ack, MESSAGE));
 #if MQTT_TEST_BAD_TLS_NAME
   assert(std::strcmp(tlsServerName(), "mosquitto") != 0);
+  assert(std::strcmp(tlsServerName("demo.s1.eu.hivemq.cloud", ""), "not-mosquitto.invalid") == 0);
 #else
   assert(std::strcmp(tlsServerName(), "mosquitto") == 0);
+  assert(std::strcmp(tlsServerName("demo.s1.eu.hivemq.cloud", ""), "demo.s1.eu.hivemq.cloud") == 0);
+  assert(std::strcmp(tlsServerName("192.168.1.40", "mosquitto"), "mosquitto") == 0);
 #endif
+  assert(isPlaceholder(""));
+  assert(isPlaceholder("REPLACE_WITH_YOUR_CLUSTER.s1.eu.hivemq.cloud"));
+  assert(!isPlaceholder("demo.s1.eu.hivemq.cloud"));
 }

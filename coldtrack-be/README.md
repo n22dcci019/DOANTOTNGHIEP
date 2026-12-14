@@ -371,69 +371,52 @@ Không thay đổi lịch sử gán thiết bị/xe; không yêu cầu telemetry
 GET list chưa phân trang. Giới hạn crash giữa commit dữ liệu và lưu response của
 interceptor idempotency 2.1 vẫn còn; response chưa commit nguyên tử cùng nghiệp vụ.
 
-## Bước 2.2 — Hồ sơ và lời mời
-
-Migration `20261127081646_profiles_invitations_email.sql` thêm `profiles.version`,
-unique index `profiles_email_lower_unique`, bảng lời mời chỉ service role truy cập,
-và quyền `account.invite`, `account.manage` chỉ gán cho admin. Migration cũ giữ nguyên.
+## Hồ sơ và quản lý tài khoản
 
 | Endpoint | Quyền / đầu vào |
 |---|---|
+| GET /api/v1/me | `profiles.read`; hồ sơ, role_code, status |
 | PATCH /api/v1/me | `profiles.update`; full_name, phone, email, version; Idempotency-Key |
-| POST /api/v1/invitations | `account.invite`; email, role_code; Idempotency-Key; trả 202 |
-| POST /api/v1/invitations/accept | Public; token, full_name, password; trả 201 |
 | POST /api/v1/accounts/:userId/suspend | `account.manage`; Idempotency-Key |
 | POST /api/v1/accounts/:userId/activate | `account.manage`; Idempotency-Key |
 
-Hồ sơ chỉ sửa theo chủ JWT. Version bắt buộc; UPDATE kiểm tra id/version và tăng version
-trong cùng câu lệnh, không có trigger version. Email trùng không phân biệt hoa thường
-trả `409 CONFLICT`; version cũ trả `409 VERSION_CONFLICT`. Phone bỏ khoảng trắng,
+Hồ sơ chỉ sửa theo chủ JWT. Version bắt buộc; UPDATE kiểm tra id/version và tăng
+version trong cùng câu lệnh. Email trùng không phân biệt hoa thường trả
+`409 CONFLICT`; version cũ trả `409 VERSION_CONFLICT`. Phone bỏ khoảng trắng,
 kiểm tra tiền tố `0` hoặc `+84` và 9–10 chữ số theo sau. Admin tự suspend trả
-`422 UNPROCESSABLE`. Mọi thao tác thành công ghi audit cùng transaction DB,
-không ghi token, mật khẩu hay email vào audit payload.
+`422 UNPROCESSABLE`. Sửa hồ sơ và trạng thái ghi audit cùng transaction DB.
+Email ở PATCH /me chỉ cập nhật `profiles.email`, không đổi email đăng nhập
+trong `auth.users`. Giới hạn crash giữa commit nghiệp vụ và lưu response
+idempotency vẫn còn.
 
-Lời mời có token ngẫu nhiên 32 byte base64url, DB chỉ lưu SHA-256; thời hạn đúng
-72 giờ. Mặc định response không chứa token. Chỉ khi **cả** `NODE_ENV=test` và
-`EXPOSE_INVITE_TOKEN_FOR_TEST=true`, response test mới có token. Không bật cờ này
-trong môi trường thật. Không ghi token/mật khẩu vào log.
-Token expose chỉ được cache trong bộ nhớ khi test để replay; response lưu ở bảng
-idempotency luôn bỏ token. Sau khi process test khởi động lại, replay không còn
-trả được phần token tùy chọn này. Production không có ngoại lệ đó.
+Schema vẫn giữ bảng `public.account_invitations` và quyền `account.invite`
+từ migration cũ; API không còn sử dụng. Chưa xóa bảng, quyền hay dữ liệu DB.
+Server Auth Admin tạo driver vẫn cần `SUPABASE_SECRET_KEY` hoặc
+`SUPABASE_SERVICE_ROLE_KEY`; không còn bộ gửi SMTP riêng trong backend.
 
-**Ngoại lệ đã duyệt:** accept công khai **không yêu cầu Idempotency-Key**.
-Token sai, hết hạn, thu hồi hoặc đã dùng đều trả `404 NOT_FOUND`; token dùng rồi
-không replay response. Đăng ký dùng email từ lời mời, full_name và password
-8–128 ký tự qua Auth Admin API, xác nhận email theo quyền sở hữu link mời.
-Sau khi tạo Auth user, transaction DB khóa lời mời bằng SELECT FOR UPDATE, kiểm tra
-lại và tạo profile/account_access active theo role từ DB, đánh dấu used, ghi audit.
-Session advisory lock theo hash token tuần tự hóa các accept cùng lời mời trước
-Auth creation, tránh GoTrue trả 500 khi hai createUser cạnh tranh email; transaction
-nghiệp vụ vẫn bắt đầu sau Auth creation và vẫn kiểm tra lời mời bằng FOR UPDATE.
-DB thất bại thì xóa Auth user vừa tạo; lỗi compensation ghi request_id và user_id
-ở mức error để xử lý thủ công. Auth và PostgreSQL không có distributed transaction.
+Kiểm thử hồ sơ/trạng thái nằm ở `test/profiles-accounts.integration.test.ts`.
+`npm.cmd run test:unit` chỉ chạy danh sách unit test, không dùng DB hay container.
+Các lệnh integration/full suite không được chạy trong bước dọn code này.
 
-Email thay đổi ở PATCH /me chỉ cập nhật `profiles.email`, **không đổi email đăng nhập
-trong auth.users**. API vẫn dùng cơ chế claim/replay idempotency bước 2.1; crash giữa
-commit dữ liệu và lưu response vẫn là giới hạn hiện có của interceptor.
+## Đăng ký theo ứng dụng và tạo tài khoản
 
-SMTP lời mời dùng Mailpit riêng trong Compose backend vì Mailpit của Supabase
-chỉ expose UI; không thay cấu hình Auth hoặc Supabase. Tại `coldtrack-be/`:
+Migration `20261207082106_signup_roles.sql` thay function của trigger đăng ký;
+chỉ áp dụng thủ công sau migration `20261207075403_public_signup_profile.sql`.
+App tài xế gửi `options.data.coldtrack_app = 'driver'` khi gọi Supabase signUp:
+tài khoản được tạo với role `driver`, status `pending`, chưa có `activated_at`.
+Web mặc định tạo `customer/active`; marker seed vẫn bỏ qua trigger.
 
-```powershell
-docker compose up -d mailpit
-```
+`POST /api/v1/accounts` yêu cầu admin, quyền `account.manage` và header
+`Idempotency-Key` là UUID. Body gồm `email`, `full_name`, `password`, `role`.
+Role phải có trong DB và khác `admin`/`customer`; schema hiện tại chỉ còn `driver`.
+API dùng Auth Admin với trusted `coldtrack_role`, tạo tài khoản active qua trigger,
+trả `{ id, email, role }`; email trùng trả `409 EMAIL_ALREADY_EXISTS`.
+Không có vai trò quản lý riêng trong schema hiện tại.
 
-Trong `.env` gốc: `EMAIL_PROVIDER=mailpit` (mặc định), `MAILPIT_SMTP_HOST=127.0.0.1`,
-`MAILPIT_SMTP_PORT=54325`. Inbox lời mời: `http://127.0.0.1:54326`.
-Mailpit chỉ bind loopback, không có SMTP relay ra ngoài. `EMAIL_PROVIDER=noop` dùng
-NoopEmailSender lưu email trong bộ nhớ khi integration test. Server Auth Admin cần
-`SUPABASE_SECRET_KEY` (hoặc `SUPABASE_SERVICE_ROLE_KEY`) trong `.env` đã ignore.
-
-Integration test 2.2 cố ý giữ fixture có audit đã commit: audit là append-only và FK
-tham chiếu profile. Vì các suite baseline yêu cầu dataset rỗng, `npm test` chạy
-`test:core` trước, rồi `test:profiles` riêng; không đổi assertion hay quyền DB.
-`npm test` reset DB ở bước seed tiếp theo để xóa fixture, sau đó
-phải chạy lại `db:seed`, `device:provision`, `svc:provision`, `mqtt:sync` như runbook.
+`POST /api/v1/accounts/:userId/activate` đã hỗ trợ pending → active và ghi người/thời
+điểm duyệt. Guard và `/me` trả `403 ACCOUNT_PENDING` cho pending;
+suspended hoặc không có quyền truy cập vẫn trả `403 ACCOUNT_INACTIVE`.
+Web đăng xuất role driver; API vẫn cho driver active sử dụng ứng dụng riêng.
 
 ## Bước 2.1 — Guard API
 
@@ -443,7 +426,9 @@ không được đăng ký trong AppModule production.
 
 Đặt `SUPABASE_URL=http://127.0.0.1:54321` trong `.env` ở thư mục gốc repo.
 Guard chỉ chấp nhận ES256/HS256, yêu cầu `exp`, audience `authenticated` và issuer
-`{SUPABASE_URL}/auth/v1`. ES256 dùng khóa công khai theo `kid` từ JWKS của Supabase;
+`SUPABASE_JWT_ISSUER` sau khi trim. Nếu chưa đặt hoặc để trắng, issuer giữ mặc định
+`{SUPABASE_URL}/auth/v1` với dấu `/` cuối URL đã bỏ. ES256 luôn tải JWKS từ
+`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`, độc lập với issuer chấp nhận;
 cache trong bộ nhớ 10 phút, giới hạn tải lại mỗi 60 giây, timeout 3 giây.
 Không lấy được khóa cần thiết thì trả `401 UNAUTHENTICATED`.
 
@@ -648,6 +633,24 @@ Compose có bốn service `mosquitto`, `api`, `ingest`, `publisher` (dùng `apps
 Supabase chạy riêng trên host; không thêm service PostgreSQL. Cả ba app dùng
 `DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres`.
 Chỉ publish cổng loopback 3000 (API) và 8883 (MQTT TLS).
+
+API trong Compose luôn dùng `SUPABASE_URL=http://host.docker.internal:54321`;
+không lấy URL loopback từ `.env` của host vì trong container loopback là chính API.
+`SUPABASE_JWT_SECRET` và `CORS_ORIGINS` lấy từ môi trường chạy lệnh hoặc `.env`
+tại `coldtrack-be/`, không tự đọc `.env` ở gốc repo. Secret mặc định để trống;
+chỉ bắt buộc khi xác minh token HS256. Không đưa secret thật vào Git hoặc frontend.
+
+Entrypoint API và bootstrap dùng chung cấu hình CORS: tách origin bằng dấu phẩy,
+trim và bỏ phần tử rỗng; mặc định `http://localhost:5173` nếu chưa đặt hoặc để trắng.
+Cho phép header `Authorization`, `Content-Type`, `Idempotency-Key`; không bật cookie
+credentials. Vite hiện không ghi đè cổng mặc định 5173.
+
+Compose cố định `SUPABASE_JWT_ISSUER=http://127.0.0.1:54321/auth/v1` để khớp issuer
+Supabase local; không lấy issuer này từ `.env`. JWKS vẫn dùng URL nội bộ:
+`http://host.docker.internal:54321/auth/v1/.well-known/jwks.json`.
+Chỉ tách cấu hình issuer khỏi URL tải khóa; vẫn kiểm tra chính xác `iss`, audience,
+thời hạn và chữ ký với allowlist ES256/HS256. Unit test không dùng token/khóa thật;
+token Supabase thật và JWKS thật cần được kiểm chứng khi môi trường chạy.
 
 Chạy tại `coldtrack-be/`, với Docker Desktop và Supabase local đang chạy:
 

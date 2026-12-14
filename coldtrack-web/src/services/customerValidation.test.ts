@@ -11,7 +11,7 @@ describe('B3 shipment validation', () => {
   it('accepts valid shipment', () => expect(validateShipmentForm(validCustomerForm(), config, source.now)).toEqual({}));
   it.each(['0', '-1', '', 'NaN', 'Infinity'])('rejects non-positive/non-finite tolerance %s', tolerance => expect(validateShipmentForm({ ...validCustomerForm(), tolerance }, config, source.now).tolerance).toBeTruthy());
   it.each(['0', '-2', '', '5001', 'Infinity'])('rejects weight %s', weight => expect(validateShipmentForm({ ...validCustomerForm(), weight }, config, source.now).weight).toBeTruthy());
-  it.each(['-26', '-14', '', 'NaN'])('rejects out-of-range target %s', target => expect(validateShipmentForm({ ...validCustomerForm(), target }, config, source.now).target).toBeTruthy());
+  it.each(['-26', '26', '', 'NaN'])('rejects out-of-range target %s', target => expect(validateShipmentForm({ ...validCustomerForm(), target }, config, source.now).target).toBeTruthy());
   it('checks whole target±tolerance range including exact system boundary', () => {
     expect(validateShipmentForm({ ...validCustomerForm(), target: '-24', tolerance: '1' }, config, source.now)).toEqual({});
     expect(validateShipmentForm({ ...validCustomerForm(), target: '-24', tolerance: '2' }, config, source.now).tolerance).toBeTruthy();
@@ -28,8 +28,20 @@ describe('B3 shipment validation', () => {
     expect(productDefaults('custom', custom)).toEqual({ target: '-21', tolerance: '0.5' });
     expect(productDefaults('unknown', custom)).toEqual({ target: '', tolerance: '' });
   });
+  it('applies and validates pharma and produce recommended standards', () => {
+    expect(productDefaults('vaccine', config)).toEqual({ target: '5', tolerance: '3' });
+    expect(productDefaults('cool-pharma', config)).toEqual({ target: '11.5', tolerance: '3.5' });
+    expect(productDefaults('ambient-pharma', config)).toEqual({ target: '20', tolerance: '5' });
+    expect(productDefaults('tropical-produce', config)).toEqual({ target: '12.5', tolerance: '2.5' });
+    expect(productDefaults('leafy-produce', config)).toEqual({ target: '2', tolerance: '2' });
+    expect(productDefaults('citrus-produce', config)).toEqual({ target: '6.5', tolerance: '1.5' });
+    expect(productDefaults('chilled-meat', config)).toEqual({ target: '2', tolerance: '2' });
+    for (const id of ['vaccine', 'cool-pharma', 'ambient-pharma', 'tropical-produce', 'leafy-produce', 'citrus-produce', 'chilled-meat']) {
+      expect(validateShipmentForm({ ...validCustomerForm(), product: id, ...productDefaults(id, config) }, config, source.now)).toEqual({});
+    }
+  });
   it('rejects unknown goods/packaging and enforces configured note length', () => {
-    const errors = validateShipmentForm({ ...validCustomerForm(), product: 'vaccine', packaging: 'unknown', notes: 'x'.repeat(config.maxNotesLength + 1) }, config, source.now);
+    const errors = validateShipmentForm({ ...validCustomerForm(), product: 'unknown-product', packaging: 'unknown', notes: 'x'.repeat(config.maxNotesLength + 1) }, config, source.now);
     expect(Object.keys(errors)).toEqual(['product', 'packaging', 'notes']);
   });
 });

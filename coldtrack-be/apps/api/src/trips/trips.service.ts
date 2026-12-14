@@ -3,13 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { CompiledQuery, sql, type Transaction } from 'kysely';
 import { evaluateLockedTrip } from '../../../../libs/trip-evaluation.js';
+import { calculateRouteDistanceKm, filterStationaryPoints, haversineDistanceKm } from '../../../../libs/geo.js';
 import { randomUUID } from 'node:crypto';
 import { asService } from '../../../../libs/api/auth.js';
 import { ApiError, assertVersion, type ApiRequest } from '../../../../libs/api/errors.js';
 import { proofFormat } from '../../../../libs/api/proof-upload.js';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
 import type { DB } from '../../../../libs/database/schema.js';
-import type { TripNotesDto, TripProofDto, TripVersionDto } from './trips.dto.js';
+import type { TripGpsPointDto, TripNotesDto, TripProofDto, TripVersionDto } from './trips.dto.js';
 
 type Principal = NonNullable<ApiRequest['principal']>;
 
@@ -141,7 +142,60 @@ export class TripsService {
           .where('boot_id', '=', segment.boot_id).where('trip_id', '=', id)
           .where('measured_at_device', '>=', sql<Date>`${boundary.at}::timestamptz`).execute();
       }
+      const savedGps = await tx.selectFrom('trip_gps_points')
+        .select(['lat', 'lng', 'temperature_c', 'recorded_at'])
+        .where('trip_id', '=', id)
+        .orderBy('recorded_at', 'asc')
+        .orderBy('id', 'asc')
+        .execute();
+
+      let routePoints = savedGps.map(p => ({
+        lat: Number(p.lat),
+        lng: Number(p.lng),
+      }));
+
+      if (routePoints.length === 0) {
+        const rawReadings = await tx.selectFrom('telemetry_readings')
+          .select(['lat', 'lng', 'temperature_c', 'measured_at_device', 'received_at'])
+          .where('trip_id', '=', id)
+          .where('gps_fix', '=', true)
+          .where('lat', 'is not', null)
+          .where('lng', 'is not', null)
+          .orderBy('measured_at_device', 'asc')
+          .orderBy('id', 'asc')
+          .execute();
+        const deduped = filterStationaryPoints(
+          rawReadings.map(r => ({
+            lat: Number(r.lat),
+            lng: Number(r.lng),
+            temperature_c: r.temperature_c,
+            recorded_at: r.measured_at_device ?? r.received_at,
+          })),
+          10,
+        );
+        for (const pt of deduped) {
+          await tx.insertInto('trip_gps_points').values({
+            trip_id: id,
+            device_id: trip.device_id,
+            lat: pt.lat,
+            lng: pt.lng,
+            temperature_c: pt.temperature_c,
+            recorded_at: pt.recorded_at,
+          }).execute();
+        }
+        routePoints = deduped.map(p => ({ lat: p.lat, lng: p.lng }));
+      }
+
+      const totalDistanceKm = calculateRouteDistanceKm(routePoints);
+      const departedMs = trip.departed_at ? new Date(trip.departed_at).getTime() : NaN;
+      const completedMs = new Date(boundary.at).getTime();
+      const totalDurationSeconds =
+        Number.isFinite(departedMs) && Number.isFinite(completedMs)
+          ? Math.max(0, Math.round((completedMs - departedMs) / 1000))
+          : 0;
+
       const updated = await tx.updateTable('trips').set({ status: 'completed', completed_at: sql<Date>`${boundary.at}::timestamptz`,
+        total_distance_km: totalDistanceKm, total_duration_seconds: totalDurationSeconds, route_points_count: routePoints.length,
         result: 'pending_evaluation', version: sql<number>`version + 1`, updated_at: new Date() })
         .where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       await tx.updateTable('shipments').set({ status: 'completed', version: sql<number>`version + 1`, updated_at: new Date() })
@@ -203,5 +257,149 @@ export class TripsService {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505') throw new ApiError('CONFLICT');
       throw error;
     }
+  }
+
+  async getRoute(principal: Principal, id: string) {
+    if (!['admin', 'driver', 'customer'].includes(principal.roleCode)) throw new ApiError('NOT_FOUND');
+    return asService(this.db, async tx => {
+      const trip = await tx.selectFrom('trips as t')
+        .innerJoin('shipments as s', 's.id', 't.shipment_id')
+        .select([
+          't.id',
+          't.status',
+          't.driver_id',
+          't.device_id',
+          't.departed_at',
+          't.completed_at',
+          't.total_distance_km',
+          't.total_duration_seconds',
+          's.customer_id',
+          's.deleted_at',
+        ])
+        .where('t.id', '=', id)
+        .executeTakeFirst();
+
+      if (!trip || trip.deleted_at !== null) throw new ApiError('NOT_FOUND');
+      if (principal.roleCode === 'driver' && trip.driver_id !== principal.userId) throw new ApiError('NOT_FOUND');
+      if (principal.roleCode === 'customer' && trip.customer_id !== principal.userId) throw new ApiError('NOT_FOUND');
+
+      const saved = await tx.selectFrom('trip_gps_points')
+        .select(['lat', 'lng', 'temperature_c', 'recorded_at'])
+        .where('trip_id', '=', id)
+        .orderBy('recorded_at', 'asc')
+        .orderBy('id', 'asc')
+        .execute();
+
+      let points = saved.map(p => ({
+        lat: Number(p.lat),
+        lng: Number(p.lng),
+        temperature_c: p.temperature_c !== null ? Number(p.temperature_c) : null,
+        recorded_at: p.recorded_at instanceof Date ? p.recorded_at.toISOString() : String(p.recorded_at),
+      }));
+
+      if (points.length === 0) {
+        const rawReadings = await tx.selectFrom('telemetry_readings')
+          .select(['lat', 'lng', 'temperature_c', 'measured_at_device', 'received_at'])
+          .where('trip_id', '=', id)
+          .where('gps_fix', '=', true)
+          .where('lat', 'is not', null)
+          .where('lng', 'is not', null)
+          .orderBy('measured_at_device', 'asc')
+          .orderBy('id', 'asc')
+          .execute();
+        points = filterStationaryPoints(
+          rawReadings.map(r => {
+            const ts = r.measured_at_device ?? r.received_at;
+            return {
+              lat: Number(r.lat),
+              lng: Number(r.lng),
+              temperature_c: r.temperature_c !== null ? Number(r.temperature_c) : null,
+              recorded_at: ts instanceof Date ? ts.toISOString() : String(ts),
+            };
+          }),
+          10,
+        );
+      }
+
+      const distanceKm = trip.total_distance_km ?? calculateRouteDistanceKm(points);
+      const durationSec =
+        trip.total_duration_seconds ??
+        (trip.departed_at && trip.completed_at
+          ? Math.max(0, Math.round((new Date(trip.completed_at).getTime() - new Date(trip.departed_at).getTime()) / 1000))
+          : null);
+
+      return {
+        trip_id: trip.id,
+        status: trip.status,
+        departed_at: trip.departed_at,
+        completed_at: trip.completed_at,
+        total_distance_km: distanceKm,
+        total_duration_seconds: durationSec,
+        points,
+      };
+    });
+  }
+
+  async recordGpsPoint(principal: Principal, id: string, body: TripGpsPointDto) {
+    if (!['admin', 'driver'].includes(principal.roleCode)) throw new ApiError('FORBIDDEN');
+    return asService(this.db, async tx => {
+      let query = tx.selectFrom('trips').select(['id', 'device_id', 'driver_id', 'status']).where('id', '=', id);
+      if (principal.roleCode === 'driver') query = query.where('driver_id', '=', principal.userId);
+      const trip = await query.executeTakeFirst();
+      if (!trip) throw new ApiError('NOT_FOUND');
+      if (trip.status !== 'in_transit') throw new ApiError('UNPROCESSABLE');
+
+      const recordedAt = body.recorded_at ? new Date(body.recorded_at) : new Date();
+      const lastPt = await tx.selectFrom('trip_gps_points')
+        .select(['lat', 'lng'])
+        .where('trip_id', '=', id)
+        .orderBy('recorded_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+
+      const movedKm = lastPt ? haversineDistanceKm(Number(lastPt.lat), Number(lastPt.lng), body.lat, body.lng) : Infinity;
+      let saved = false;
+      if (movedKm >= 0.01) {
+        await tx.insertInto('trip_gps_points').values({
+          trip_id: id,
+          device_id: trip.device_id,
+          lat: body.lat,
+          lng: body.lng,
+          temperature_c: body.temperature_c ?? null,
+          recorded_at: recordedAt,
+        }).execute();
+        saved = true;
+      }
+
+      const existingState = await tx.selectFrom('device_latest_state')
+        .select('device_id')
+        .where('device_id', '=', trip.device_id)
+        .executeTakeFirst();
+      if (existingState) {
+        await tx.updateTable('device_latest_state').set({
+          gps_fix: true,
+          lat: body.lat,
+          lng: body.lng,
+          temperature_c: body.temperature_c !== undefined ? body.temperature_c : undefined,
+          last_received_at: recordedAt,
+          last_fresh_sample_at: recordedAt,
+          updated_at: new Date(),
+        }).where('device_id', '=', trip.device_id).execute();
+      } else {
+        await tx.insertInto('device_latest_state').values({
+          device_id: trip.device_id,
+          gps_fix: true,
+          lat: body.lat,
+          lng: body.lng,
+          temperature_c: body.temperature_c ?? null,
+          last_received_at: recordedAt,
+          last_fresh_sample_at: recordedAt,
+          updated_at: new Date(),
+        }).execute();
+      }
+
+      return { saved, deduplicated: !saved, lat: body.lat, lng: body.lng, recorded_at: recordedAt.toISOString() };
+    });
   }
 }

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import pg from 'pg';
+import { haversineDistanceKm } from '../../../libs/geo.js';
 import { commandAckSchema, eventSchema, statusSchema, telemetrySchema, type CommandAck, type DeviceEvent, type Status, type SyncAck, type Telemetry } from './schemas.js';
 
 function canonical(value: unknown): string {
@@ -60,6 +61,20 @@ export class Ingest {
     if (segments.length === 1 && segments[0].trip_id !== null) {
       await db.query('update public.telemetry_readings set trip_id=$2,session_id=$3 where message_id=$1 and trip_id is null',
         [data.message_id, segments[0].trip_id, segments[0].id]);
+      if (data.gps.fix && data.gps.lat !== null && data.gps.lng !== null && !data.is_backfill) {
+        const lastPt = (await db.query<{ lat: number; lng: number }>(
+          'select lat, lng from public.trip_gps_points where trip_id=$1 order by recorded_at desc, id desc limit 1',
+          [segments[0].trip_id],
+        )).rows[0];
+        const movedKm = lastPt ? haversineDistanceKm(lastPt.lat, lastPt.lng, data.gps.lat, data.gps.lng) : Infinity;
+        if (movedKm >= 0.01) {
+          await db.query(
+            `insert into public.trip_gps_points(trip_id, device_id, lat, lng, temperature_c, recorded_at)
+             values($1, $2, $3, $4, $5, $6::timestamptz)`,
+            [segments[0].trip_id, device, data.gps.lat, data.gps.lng, data.temperature_c, data.measured_at_device],
+          );
+        }
+      }
     }
   }
 

@@ -31,6 +31,7 @@ import { DriverSettingsPage } from './pages/driver/DriverSettingsPage';
 import { LandingPage } from './pages/landing/LandingPage';
 import { GuestRoute } from './auth/GuestRoute';
 import { DriversPage } from './pages/admin/DriversPage';
+import { MobileAppPage } from './pages/mobile/MobileAppPage';
 
 // Component chuyển hướng trang chủ dựa trên vai trò
 const HomeRedirect: React.FC = () => {
@@ -51,13 +52,23 @@ const HomeRedirect: React.FC = () => {
 
 function OverviewAlias() { const location = useLocation(); return <Navigate to={'/admin' + location.search + location.hash} replace />; }
 
+function RootRoute() {
+  const isAppMode =
+    typeof window !== 'undefined' &&
+    (window.navigator.userAgent.includes('ColdTrackAndroid') ||
+      Boolean(window.matchMedia?.('(display-mode: standalone)').matches));
+  return isAppMode ? <Navigate to="/login" replace /> : <LandingPage />;
+}
+
 export const App: React.FC = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
           {/* Trang chủ chuyển hướng thông minh */}
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={<RootRoute />} />
+          <Route path="/mobile" element={<MobileAppPage />} />
+          <Route path="/mobile/*" element={<Navigate to="/mobile" replace />} />
           <Route path="/app" element={<ProtectedRoute><HomeRedirect /></ProtectedRoute>} />
           <Route path="/tong-quan" element={<ProtectedRoute allowedRoles={['dieu-phoi']}><OverviewAlias /></ProtectedRoute>} />
 

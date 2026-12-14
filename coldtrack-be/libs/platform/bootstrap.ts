@@ -18,6 +18,7 @@ import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { loadEnvironment, type ServiceRole } from './environment.js';
 import { Resources } from './resources.js';
+import { apiCorsOptions } from './cors.js';
 
 class ApiErrorFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
@@ -91,11 +92,7 @@ export async function bootstrap(role: ServiceRole) {
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1', { exclude: ['health/live', 'health/ready'] });
   if (role === 'api') {
-    app.enableCors({
-      origin: env.CORS_ORIGINS.split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean),
-    });
+    app.enableCors(apiCorsOptions(env.CORS_ORIGINS));
     if (env.NODE_ENV !== 'production') {
       const config = new DocumentBuilder()
         .setTitle('ColdTrack API')

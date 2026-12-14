@@ -7,8 +7,8 @@
 // 0 = WiFi (dev/demo)   1 = 4G qua module SIM7600 (TinyGSM)
 #define NET_MODE 0
 
-#define WIFI_SSID "PMUC"
-#define WIFI_PASS "PMUCPMUC"
+#define WIFI_SSID "Abc"
+#define WIFI_PASS "letienduc"
 
 #define APN "v-internet"          // Viettel: v-internet | Vinaphone: m3-world | Mobifone: m-wap
 
@@ -37,7 +37,7 @@
 #define FLUSH_BATCH     10   // số bản ghi đồng bộ lại mỗi vòng
 
 // ===================== ĐIỀU KHIỂN TEC (relay) =====================
-#define TEC_RELAY_ACTIVE_LOW  1      // module relay kích mức thấp (phổ biến) = 1; kích mức cao = 0
+#define TEC_RELAY_ACTIVE_LOW  0      // phần cứng thực tế kích mức cao (Active-HIGH): HIGH = ON, LOW = OFF
 #if TEC_RELAY_ACTIVE_LOW
   #define RELAY_ON   LOW
   #define RELAY_OFF  HIGH

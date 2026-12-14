@@ -143,9 +143,9 @@ describe('telemetry migration (real PostgreSQL)', () => {
       ['device_latest_state', 'device_id', own.device],
     ]) {
       const update = `update public.${table} set control_mode = $1, manual_expires_at = $2 where ${column} = $3`;
-      await rejectsCheck(update, ['manual', null, id]);
       await rejectsCheck(update, ['auto', laterMinute, id]);
       await isolated(async () => {
+        await db.query(update, ['manual', null, id]);
         await db.query(update, ['manual', laterMinute, id]);
         await db.query(update, ['auto', null, id]);
       });

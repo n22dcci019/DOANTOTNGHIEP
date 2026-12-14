@@ -26,7 +26,7 @@ export function createAdminMockData(): AdminData {
   const history = structuredClone(MOCK_LICH_SU).map(trip => ({ ...trip, rangeMin: -20, rangeMax: -18 }));
   for (const trip of history) telemetry[trip.ma] = Array.from({ length: 13 }, (_, index) => ({ time: new Date(`${trip.ngayChay}T${String(8 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}:00+07:00`).toISOString(), temperature: index === 12 ? trip.nhietDoKetThuc : -19.4 + Math.sin(index) * .4, humidity: 58.2, battery: 94, connection: 'Đã kết nối', location: trip.tuyenDuong }));
   return { shipments, requests, vehicles, drivers, alerts, history, logs: structuredClone(MOCK_NHAT_KY), telemetry, now, pageSize: ADMIN_MOCK_OPTIONS.pageSize,
-    settings: { profile: structuredClone(MOCK_USERS.admin), notifications: { email: true, sms: false, temperature: true }, temperature: { min: -25, max: -15, defaultMin: -20, defaultMax: -18, nearMargin: 1, criticalMargin: 2 }, thresholdDesignId: 'b26b14e8674048c1895691f76a76f4cc' },
+    settings: { profile: structuredClone(MOCK_USERS.admin), notifications: { email: true, sms: false, temperature: true }, temperature: { min: -25, max: 25, defaultMin: -20, defaultMax: -18, nearMargin: 1, criticalMargin: 2 }, thresholdDesignId: 'b26b14e8674048c1895691f76a76f4cc' },
     mapPoints: [{ id: 'hcm', x: 42, y: 47, label: 'TP.HCM' }, { id: 'bd', x: 49, y: 24, label: 'Bình Dương' }, { id: 'dn', x: 73, y: 39, label: 'Đồng Nai' }, { id: 'ct', x: 22, y: 76, label: 'Cần Thơ' }, { id: 'vt', x: 78, y: 81, label: 'Vũng Tàu' }],
   };
 }

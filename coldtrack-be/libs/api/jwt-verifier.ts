@@ -18,11 +18,12 @@ export class JwtVerifier {
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
       throw new Error('SUPABASE_URL must be an HTTP(S) URL without credentials, query or fragment');
     }
-    this.issuer = `${url.href.replace(/\/+$/, '')}/auth/v1`;
+    const authUrl = `${url.href.replace(/\/+$/, '')}/auth/v1`;
+    this.issuer = config.get<string>('SUPABASE_JWT_ISSUER')?.trim() || authUrl;
     const secret = config.get<string>('SUPABASE_JWT_SECRET');
     if (secret?.trim()) this.secret = new TextEncoder().encode(secret);
     let lastAttempt = -Infinity;
-    this.jwks = createRemoteJWKSet(new URL(`${this.issuer}/.well-known/jwks.json`), {
+    this.jwks = createRemoteJWKSet(new URL(`${authUrl}/.well-known/jwks.json`), {
       cooldownDuration: JWKS_REFRESH_INTERVAL,
       cacheMaxAge: 600_000,
       timeoutDuration: 3_000,

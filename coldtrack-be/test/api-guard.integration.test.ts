@@ -140,10 +140,11 @@ describe('API guard 2.1 (real PostgreSQL and local Supabase Auth)', () => {
   });
   it('e: pending/suspended are blocked on every authenticated fixture', async () => {
     for (const who of ['pending', 'suspended']) {
+      const code = who === 'pending' ? 'ACCOUNT_PENDING' : 'ACCOUNT_INACTIVE';
       for (const path of ['/_t/any-auth', '/_t/approve', '/_t/perm-shipments-read', '/_t/version-check', '/_t/internal']) {
-        await error(await get(path, who), 403, 'ACCOUNT_INACTIVE');
+        await error(await get(path, who), 403, code);
       }
-      await error(await mutate(randomUUID(), {}, { Authorization: `Bearer ${accounts[who].token}` }), 403, 'ACCOUNT_INACTIVE');
+      await error(await mutate(randomUUID(), {}, { Authorization: `Bearer ${accounts[who].token}` }), 403, code);
     }
   });
   it('e: checks DB status again with the same token on the next request', async () => {

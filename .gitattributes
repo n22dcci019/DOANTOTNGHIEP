@@ -1,1 +1,2 @@
 coldtrack-be/libs/database/schema.ts text eol=lf
+*.apk filter=lfs diff=lfs merge=lfs -text

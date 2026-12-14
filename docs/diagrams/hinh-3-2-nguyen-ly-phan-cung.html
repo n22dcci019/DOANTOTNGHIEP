@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sơ đồ đấu nối khối nguồn và các chân GPIO trên ESP32-WROOM-32</title>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+      background: #f0f2f5;
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .frame {
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 24px;
+      max-width: 1328px;
+      width: 100%;
+    }
+    .eyebrow {
+      font-family: 'Geist Mono', 'Consolas', ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #0f172a;
+      margin-bottom: 16px;
+    }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .frame { border: none; padding: 0; max-width: none; }
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+      .grid-bg { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Hình 3.2 · Mục 3.3.2 · Sơ đồ nguyên lý phần cứng</p>
+    <h1>Sơ đồ đấu nối khối nguồn và các chân GPIO trên ESP32-WROOM-32</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="hinh-3-2-title hinh-3-2-desc">
+        <title id="hinh-3-2-title">Hình 3.2 - Sơ đồ nguyên lý kết nối phần cứng</title>
+        <desc id="hinh-3-2-desc">Sơ đồ đấu nối nguồn 12V-5A hạ áp 5V và 4,0V cùng các chân GPIO ESP32-WROOM-32 nối DS18B20, NEO-6MV2, SIM A7682S, HC-SR04, thẻ SD và Relay TEC1-12704.</desc>
+        <defs>
+          <pattern id="drawio-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#eef1f5" stroke-width="0.8"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
+          </marker>
+          <marker id="arrow-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto">
+            <polygon points="8 0, 0 3, 8 6" fill="#475569"/>
+          </marker>
+          <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2c5282"/>
+          </marker>
+          <marker id="arrow-blue-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto">
+            <polygon points="8 0, 0 3, 8 6" fill="#2c5282"/>
+          </marker>
+          <marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#b85450"/>
+          </marker>
+          <marker id="arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e7d32"/>
+          </marker>
+          <marker id="arrow-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#9a6700"/>
+          </marker>
+          <marker id="arrow-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#6b3fa0"/>
+          </marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polyline points="0 0, 8 3, 0 6" fill="none" stroke="#475569" stroke-width="1.2"/>
+          </marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        <rect class="grid-bg" width="100%" height="100%" fill="url(#drawio-grid)"/>
+        <rect x="28" y="28" width="1224" height="152" rx="8" fill="#fff2cc" fill-opacity="0.32" stroke="#d6b656" stroke-width="1.2" stroke-dasharray="6,4"/>
+        <rect x="40" y="34" width="194" height="14" rx="2" fill="#ffffff"/>
+        <text x="44" y="44" fill="#8a5a00" font-size="9" font-weight="600" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" letter-spacing="0.08em">KHỐI NGUỒN 12 V – 5 A &amp; HẠ ÁP</text>
+        <rect x="28" y="212" width="1224" height="464" rx="8" fill="#f8fafc" stroke="#666666" stroke-width="1.2" stroke-dasharray="6,4"/>
+        <rect x="40" y="218" width="248" height="14" rx="2" fill="#ffffff"/>
+        <text x="44" y="228" fill="#334155" font-size="9" font-weight="600" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" letter-spacing="0.08em">KẾT NỐI NGOẠI VI &amp; GPIO ESP32-WROOM-32</text>
+        <line x1="268" y1="108" x2="344" y2="108" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <path d="M 524,108 H 584 V 108 H 604" fill="none" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <path d="M 434,148 V 192 H 180 V 256" fill="none" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <path d="M 694,148 V 192 H 1068 V 256" fill="none" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <path d="M 268,128 H 304 V 196 H 1204 V 536" fill="none" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <line x1="308" y1="296" x2="488" y2="296" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <line x1="308" y1="436" x2="488" y2="436" stroke="#2e7d32" stroke-width="1.2" marker-start="url(#arrow-start)" marker-end="url(#arrow-green)"/>
+        <line x1="308" y1="576" x2="488" y2="576" stroke="#2e7d32" stroke-width="1.2" marker-start="url(#arrow-start)" marker-end="url(#arrow-green)"/>
+        <line x1="788" y1="296" x2="948" y2="296" stroke="#9a6700" stroke-width="1.2" marker-start="url(#arrow-start)" marker-end="url(#arrow-amber)"/>
+        <line x1="788" y1="436" x2="948" y2="436" stroke="#2c5282" stroke-width="1.2" marker-start="url(#arrow-blue-start)" marker-end="url(#arrow-blue)"/>
+        <line x1="788" y1="576" x2="948" y2="576" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <line x1="1088" y1="576" x2="1116" y2="576" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <rect x="48" y="68" width="220" height="80" rx="6" fill="#ffffff"/>
+        <rect x="48" y="68" width="220" height="80" rx="6" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="158" y="106" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Nguồn chính 12 V – 5 A</text>
+        <text x="158" y="122" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Adapter / Ắc quy DC</text>
+        <rect x="344" y="68" width="180" height="80" rx="6" fill="#ffffff"/>
+        <rect x="344" y="68" width="180" height="80" rx="6" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="434" y="106" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Mạch hạ áp Buck 5 V</text>
+        <text x="434" y="122" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Cấp ESP32 · Cảm biến · SD</text>
+        <rect x="604" y="68" width="180" height="80" rx="6" fill="#ffffff"/>
+        <rect x="604" y="68" width="180" height="80" rx="6" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="694" y="106" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Mạch hạ áp Buck 4,0 V</text>
+        <text x="694" y="122" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Cấp SIM 4G A7682S (2A)</text>
+        <rect x="864" y="68" width="220" height="80" rx="6" fill="#ffffff"/>
+        <rect x="864" y="68" width="220" height="80" rx="6" fill="#f8cecc" stroke="#b85450" stroke-width="1.2"/>
+        <text x="974" y="106" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Nhánh công suất 12 V</text>
+        <text x="974" y="122" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Cấp tiếp điểm Relay → TEC</text>
+        <rect x="68" y="256" width="240" height="80" rx="6" fill="#ffffff"/>
+        <rect x="68" y="256" width="240" height="80" rx="6" fill="#d5e8d4" stroke="#82b366" stroke-width="1.2"/>
+        <text x="188" y="288" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Cảm biến DS18B20</text>
+        <text x="188" y="304" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">1-Wire + R kéo 4,7 kΩ</text>
+        <text x="188" y="318" fill="#475569" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Đo nhiệt độ kho lạnh</text>
+        <rect x="68" y="396" width="240" height="80" rx="6" fill="#ffffff"/>
+        <rect x="68" y="396" width="240" height="80" rx="6" fill="#d5e8d4" stroke="#82b366" stroke-width="1.2"/>
+        <text x="188" y="428" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">GPS NEO-6MV2</text>
+        <text x="188" y="444" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">UART2 (9600 bps)</text>
+        <text x="188" y="458" fill="#475569" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Định vị &amp; đồng bộ giờ</text>
+        <rect x="68" y="536" width="240" height="80" rx="6" fill="#ffffff"/>
+        <rect x="68" y="536" width="240" height="80" rx="6" fill="#d5e8d4" stroke="#82b366" stroke-width="1.2"/>
+        <text x="188" y="568" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Siêu âm HC-SR04</text>
+        <text x="188" y="584" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">TRIG / ECHO (5 V)</text>
+        <text x="188" y="598" fill="#475569" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Phát hiện đóng/mở cửa</text>
+        <rect x="488" y="244" width="300" height="384" rx="6" fill="#ffffff"/>
+        <rect x="488" y="244" width="300" height="384" rx="6" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.2"/>
+        <text x="638" y="428" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">ESP32-WROOM-32</text>
+        <text x="638" y="444" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Vi điều khiển trung tâm</text>
+        <text x="638" y="458" fill="#475569" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Dual-Core · WiFi / BLE</text>
+        <rect x="948" y="256" width="240" height="80" rx="6" fill="#ffffff"/>
+        <rect x="948" y="256" width="240" height="80" rx="6" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="1068" y="288" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Module SIM 4G A7682S</text>
+        <text x="1068" y="304" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">UART1 (AT Commands)</text>
+        <text x="1068" y="318" fill="#475569" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Truyền MQTT &amp; Gọi thoại</text>
+        <rect x="948" y="396" width="240" height="80" rx="6" fill="#ffffff"/>
+        <rect x="948" y="396" width="240" height="80" rx="6" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.2"/>
+        <text x="1068" y="428" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Module thẻ Micro SD</text>
+        <text x="1068" y="444" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Giao tiếp SPI · /buffer.jsonl</text>
+        <text x="1068" y="458" fill="#475569" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Lưu đệm khi mất mạng</text>
+        <rect x="948" y="536" width="140" height="80" rx="6" fill="#ffffff"/>
+        <rect x="948" y="536" width="140" height="80" rx="6" fill="#f8cecc" stroke="#b85450" stroke-width="1.2"/>
+        <text x="1018" y="574" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Relay 1 kênh</text>
+        <text x="1018" y="590" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Kích GPIO 32</text>
+        <rect x="1116" y="536" width="120" height="80" rx="6" fill="#ffffff"/>
+        <rect x="1116" y="536" width="120" height="80" rx="6" fill="#f8cecc" stroke="#b85450" stroke-width="1.2"/>
+        <text x="1176" y="574" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Sò lạnh TEC</text>
+        <text x="1176" y="590" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">TEC1-12704</text>
+        <rect x="350" y="280" width="96" height="14" rx="2" fill="#ffffff"/>
+        <text x="398" y="291" fill="#2e7d32" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">GPIO 4 (1-WIRE)</text>
+        <rect x="360" y="420" width="76" height="14" rx="2" fill="#ffffff"/>
+        <text x="398" y="431" fill="#2e7d32" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">GPIO 16 / 17</text>
+        <rect x="360" y="560" width="76" height="14" rx="2" fill="#ffffff"/>
+        <text x="398" y="571" fill="#2e7d32" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">GPIO 12 / 34</text>
+        <rect x="830" y="280" width="76" height="14" rx="2" fill="#ffffff"/>
+        <text x="868" y="291" fill="#8a5a00" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">GPIO 25 / 26</text>
+        <rect x="820" y="420" width="96" height="14" rx="2" fill="#ffffff"/>
+        <text x="868" y="431" fill="#2c5282" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">GPIO 18/19/23/5</text>
+        <rect x="842" y="560" width="52" height="14" rx="2" fill="#ffffff"/>
+        <text x="868" y="571" fill="#b85450" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">GPIO 32</text>
+        <line x1="32" y1="706" x2="1248" y2="706" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="32" y="724" fill="#64748b" font-size="8" font-weight="600" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" letter-spacing="0.12em">CHÚ GIẢI</text>
+        <rect x="120" y="714" width="16" height="12" rx="2" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+        <text x="144" y="724" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Nguồn 12V / 5V / 4,0V &amp; SIM 4G</text>
+        <rect x="402" y="714" width="16" height="12" rx="2" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1"/>
+        <text x="426" y="724" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">ESP32-WROOM-32 &amp; Thẻ SD (SPI)</text>
+        <rect x="684" y="714" width="16" height="12" rx="2" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+        <text x="708" y="724" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Cảm biến (DS18B20, GPS, HC-SR04)</text>
+        <rect x="966" y="714" width="16" height="12" rx="2" fill="#f8cecc" stroke="#b85450" stroke-width="1"/>
+        <text x="990" y="724" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Relay &amp; Sò lạnh TEC1-12704</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

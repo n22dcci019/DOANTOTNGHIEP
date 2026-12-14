@@ -1,24 +1,43 @@
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { connect } from 'mqtt';
 import pg from 'pg';
+import { resolveServiceMqttConfig } from '../../../libs/platform/mqtt-tls.js';
 
 type Command = { id: string; command_id: string; device_id: string; device_code: string; status: string;
   type: string; config_version_id: string | null; expires_at: Date; payload: unknown };
 type Event = { id: string; payload: { command_id?: string; device_id?: string } };
-type Transport = { url: string; ca: Buffer; username: string; password: string };
+type Transport = {
+  url: string;
+  ca?: Buffer;
+  servername?: string;
+  username: string;
+  password: string;
+  protocolVersion?: 4 | 5;
+  connectTimeout?: number;
+  publishTimeout?: number;
+};
 
 // Each attempt owns a clean connection. A failed/expired attempt cannot remain
 // in an MQTT reconnect queue and publish later, after its immutable deadline.
 export async function publishCommand(transport: Transport, command: Command) {
   const remaining = command.expires_at.getTime() - Date.now();
   if (remaining <= 0) throw new Error('expired');
-  const client = connect(transport.url, { ca: transport.ca, username: transport.username, password: transport.password,
-    rejectUnauthorized: true, reconnectPeriod: 0, connectTimeout: Math.min(1000, remaining),
-    clientId: `publisher-${randomUUID()}`, clean: true, queueQoSZero: false, protocolVersion: 5 });
+  const client = connect(transport.url, {
+    ...(transport.ca ? { ca: transport.ca } : {}),
+    ...(transport.servername ? { servername: transport.servername } : {}),
+    username: transport.username,
+    password: transport.password,
+    rejectUnauthorized: true,
+    reconnectPeriod: 0,
+    connectTimeout: Math.min(transport.connectTimeout ?? 1000, remaining),
+    clientId: `publisher-${randomUUID()}`,
+    clean: true,
+    queueQoSZero: false,
+    protocolVersion: transport.protocolVersion ?? 5,
+  });
   try {
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('publish_timeout')), Math.min(2000, remaining));
+      const timer = setTimeout(() => reject(new Error('publish_timeout')), Math.min(transport.publishTimeout ?? 2000, remaining));
       const done = (error?: Error | null) => { clearTimeout(timer); if (error) reject(error); else resolve(); };
       client.once('error', done);
       client.once('close', () => done(new Error('disconnected')));
@@ -151,7 +170,15 @@ export class Publisher {
 }
 
 export function publisherTransport(env: NodeJS.ProcessEnv): Transport {
-  if (!env.MQTT_URL || new URL(env.MQTT_URL).protocol !== 'mqtts:' || !env.MQTT_CA_FILE ||
-    env.SERVICE_USER !== 'svc-publisher' || !env.SERVICE_PASSWORD) throw new Error('Publisher requires TLS and svc-publisher credentials');
-  return { url: env.MQTT_URL, ca: readFileSync(env.MQTT_CA_FILE), username: env.SERVICE_USER, password: env.SERVICE_PASSWORD };
+  const resolved = resolveServiceMqttConfig('publisher', env);
+  return {
+    url: resolved.url,
+    ...(resolved.ca ? { ca: resolved.ca } : {}),
+    ...(resolved.servername ? { servername: resolved.servername } : {}),
+    username: resolved.username,
+    password: resolved.password,
+    protocolVersion: resolved.protocolVersion,
+    connectTimeout: resolved.connectTimeoutMs,
+    publishTimeout: resolved.publishTimeoutMs,
+  };
 }

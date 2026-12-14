@@ -1,5 +1,5 @@
-import { Transform } from 'class-transformer';
-import { IsEmail, IsIn, IsInt, IsString, Matches, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEmail, IsInt, IsNumber, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 const normalizeEmail = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toLowerCase() : value;
 
@@ -19,21 +19,54 @@ export class UpdateProfileDto {
   version!: number;
 }
 
-export class InviteDto {
+export class CreateAccountDto {
   @Transform(normalizeEmail) @IsEmail() @MaxLength(254)
   email!: string;
 
-  @IsIn(['customer', 'driver', 'admin'])
-  role_code!: string;
-}
-
-export class AcceptInvitationDto {
-  @IsString() @MaxLength(512)
-  token!: string;
-
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
   @IsString() @MinLength(1) @MaxLength(200)
   full_name!: string;
 
   @IsString() @MinLength(8) @MaxLength(128)
   password!: string;
+
+  @IsString() @MinLength(1) @MaxLength(50)
+  role!: string;
+}
+
+export class AuditLogsQueryDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(100)
+  limit = 20;
+
+  @ValidateIf((_, value) => value !== undefined) @IsString() @MaxLength(512)
+  cursor?: string;
+}
+
+export class UpdateNotificationPreferencesDto {
+  @IsBoolean()
+  email!: boolean;
+
+  @IsBoolean()
+  sms!: boolean;
+
+  @IsBoolean()
+  temperature!: boolean;
+}
+
+export class UpdateTemperatureThresholdsDto {
+  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(25)
+  defaultMin!: number;
+
+  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(25)
+  defaultMax!: number;
+
+  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(0.1) @Max(10)
+  nearMargin!: number;
+
+  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(0.2) @Max(10)
+  criticalMargin!: number;
+
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @IsString() @MinLength(1) @MaxLength(500)
+  reason!: string;
 }

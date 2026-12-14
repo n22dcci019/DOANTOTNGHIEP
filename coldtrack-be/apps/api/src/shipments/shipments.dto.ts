@@ -5,10 +5,10 @@ export class CreateShipmentDto {
   @IsString() @Matches(/\S/) @MaxLength(200)
   product_type!: string;
 
-  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(-15)
+  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(25)
   temp_min!: number;
 
-  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(-15)
+  @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(25)
   temp_max!: number;
 
   @ValidateIf((_, value) => value !== undefined) @IsString() @MaxLength(2000)
@@ -29,10 +29,10 @@ export class UpdateShipmentDto extends ShipmentVersionDto {
   @ValidateIf((_, value) => value !== undefined) @IsString() @Matches(/\S/) @MaxLength(200)
   product_type?: string;
 
-  @ValidateIf((_, value) => value !== undefined) @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(-15)
+  @ValidateIf((_, value) => value !== undefined) @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(25)
   temp_min?: number;
 
-  @ValidateIf((_, value) => value !== undefined) @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(-15)
+  @ValidateIf((_, value) => value !== undefined) @IsNumber({ allowInfinity: false, allowNaN: false }) @Min(-25) @Max(25)
   temp_max?: number;
 
   @ValidateIf((_, value) => value !== undefined) @IsString() @MaxLength(2000)

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bộ sơ đồ Chương 3 · ColdTrack</title>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1e293b; padding: 40px 24px; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    .eyebrow { font-family: 'Geist Mono', 'Consolas', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #64748b; margin-bottom: 8px; }
+    h1 { font-size: 26px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    .lead { font-size: 14px; color: #475569; margin-bottom: 24px; line-height: 1.5; }
+    .actions { margin-bottom: 24px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 10px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; background: #1d4ed8; color: #ffffff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .card { display: block; background: #ffffff; border: 1px solid #d0d7de; border-radius: 6px; padding: 20px; text-decoration: none; color: inherit; }
+    .card:hover { border-color: #6c8ebf; }
+    .tag { font-family: 'Geist Mono', 'Consolas', ui-monospace, monospace; font-size: 10px; font-weight: 600; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.08em; }
+    .card h2 { font-size: 16px; font-weight: 700; margin: 6px 0 8px; color: #0f172a; }
+    .card p { font-size: 13px; color: #475569; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="eyebrow">Đồ án tốt nghiệp · Chương 3 · Phong cách Draw.io</p>
+    <h1>Bộ sơ đồ thiết kế hệ thống ColdTrack (Hình 3.1 – Hình 3.6)</h1>
+    <p class="lead">Mở từng sơ đồ bên dưới để xem toàn màn hình hoặc nhấn <strong>Ctrl + P</strong> để in / xuất PDF sắc nét. Để chỉnh sửa trực tiếp trong draw.io (diagrams.net), mở tệp <code>chuong-3-so-do-he-thong.drawio</code>.</p>
+    <div class="actions">
+      <a class="btn" href="chuong-3-so-do-he-thong.drawio" download>Tải tệp nguồn 6 trang (.drawio)</a>
+    </div>
+    <div class="grid">
+      <a class="card" href="hinh-3-1-kien-truc-tong-the.html">
+        <span class="tag">Hình 3.1 · Mục 3.2</span>
+        <h2>Sơ đồ khối và kiến trúc tổng thể hệ thống</h2>
+        <p>5 khối chức năng với luồng dữ liệu hai chiều: Edge ESP32, 4G MQTT, NestJS/PostgreSQL, Web React và Flutter AI.</p>
+      </a>
+      <a class="card" href="hinh-3-2-nguyen-ly-phan-cung.html">
+        <span class="tag">Hình 3.2 · Mục 3.3.2</span>
+        <h2>Sơ đồ nguyên lý kết nối phần cứng</h2>
+        <p>Khối nguồn 12V-5A (hạ áp 5V &amp; 4,0V) và chi tiết chân GPIO ESP32-WROOM-32 nối 6 ngoại vi.</p>
+      </a>
+      <a class="card" href="hinh-3-3-da-tac-vu-esp32.html">
+        <span class="tag">Hình 3.3 · Mục 3.4.1</span>
+        <h2>Lưu đồ kiến trúc đa tác vụ Firmware ESP32</h2>
+        <p>Phân tách Core 1 (chu kỳ millis() 5s) và Core 0 (netTask MQTT/SD) giao tiếp qua readQ và alertQ.</p>
+      </a>
+      <a class="card" href="hinh-3-4-thuat-toan-lam-lanh-store-forward.html">
+        <span class="tag">Hình 3.4 · Mục 3.4.2</span>
+        <h2>Thuật toán làm lạnh Hysteresis &amp; Store-and-Forward</h2>
+        <p>Điều khiển Relay vùng trễ 3,5–4,5°C giữ tối thiểu 30s và đệm /buffer.jsonl gửi bù tối đa 10 bản ghi/lượt.</p>
+      </a>
+      <a class="card" href="hinh-3-5-erd-postgresql.html">
+        <span class="tag">Hình 3.5 · Mục 3.5.2</span>
+        <h2>Sơ đồ quan hệ thực thể (ERD) PostgreSQL</h2>
+        <p>12 bảng chính chia 4 nhóm: Hành trình, Telemetry chuỗi thời gian, Cấu hình &amp; Lệnh, Cảnh báo.</p>
+      </a>
+      <a class="card" href="hinh-3-6-tuan-tu-phan-quyen-ai.html">
+        <span class="tag">Hình 3.6 · Mục 3.5.3</span>
+        <h2>Sơ đồ tuần tự phân quyền và điều khiển AI</h2>
+        <p>2 luồng tách biệt: Admin đồng bộ ngưỡng nhiệt độ và Tài xế ra lệnh giọng nói STT → OpenAI → MQTT → TTS.</p>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

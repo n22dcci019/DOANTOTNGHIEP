@@ -1,0 +1,37 @@
+# Docker Compose override for HiveMQ Cloud (TLS 8883, public Root CA — no local mosquitto required).
+# Fill in coldtrack-be/.env.cloud, then run:
+#   npm run cloud:up
+# or:
+#   docker compose -f compose.yaml -f compose.cloud.yaml --env-file .env.cloud up -d --build api ingest publisher
+services:
+  api:
+    depends_on: !reset []
+    volumes: !reset []
+  ingest:
+    depends_on: !reset []
+    env_file: !override []
+    volumes: !reset []
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:54322/postgres}
+      MQTT_URL: ${MQTT_URL:?Set MQTT_URL=mqtts://<cluster>.hivemq.cloud:8883 in .env.cloud}
+      MQTT_CA_FILE: ${MQTT_CA_FILE:-}
+      SERVICE_USER: ${MQTT_INGEST_USERNAME:?Set MQTT_INGEST_USERNAME in .env.cloud}
+      SERVICE_PASSWORD: ${MQTT_INGEST_PASSWORD:?Set MQTT_INGEST_PASSWORD in .env.cloud}
+      MQTT_PROTOCOL_VERSION: ${MQTT_PROTOCOL_VERSION:-5}
+      MQTT_CONNECT_TIMEOUT_MS: ${MQTT_CONNECT_TIMEOUT_MS:-10000}
+      MQTT_SYNC_ACK_TIMEOUT_MS: ${MQTT_SYNC_ACK_TIMEOUT_MS:-10000}
+  publisher:
+    depends_on: !reset []
+    env_file: !override []
+    volumes: !reset []
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:54322/postgres}
+      MQTT_URL: ${MQTT_URL:?Set MQTT_URL=mqtts://<cluster>.hivemq.cloud:8883 in .env.cloud}
+      MQTT_CA_FILE: ${MQTT_CA_FILE:-}
+      SERVICE_USER: ${MQTT_PUBLISHER_USERNAME:?Set MQTT_PUBLISHER_USERNAME in .env.cloud}
+      SERVICE_PASSWORD: ${MQTT_PUBLISHER_PASSWORD:?Set MQTT_PUBLISHER_PASSWORD in .env.cloud}
+      MQTT_PROTOCOL_VERSION: ${MQTT_PROTOCOL_VERSION:-5}
+      MQTT_CONNECT_TIMEOUT_MS: ${MQTT_CONNECT_TIMEOUT_MS:-10000}
+      MQTT_PUBLISH_TIMEOUT_MS: ${MQTT_PUBLISH_TIMEOUT_MS:-12000}

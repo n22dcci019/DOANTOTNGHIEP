@@ -12,6 +12,32 @@ const checkoutKey = createHash('sha256').update(import.meta.dirname).digest('hex
 // https://vite.dev/config/
 export default defineConfig({
   cacheDir: join(tmpdir(), 'coldtrack-vite', checkoutKey),
+  server: {
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app', '.ngrok.io'],
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
+      '/auth': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+      },
+      '/rest': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+      },
+      '/realtime': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+        ws: true,
+      },
+      '/storage': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+      },
+    },
+  },
   plugins: [
     tailwindcss(),
     react(),

@@ -1,4 +1,30 @@
-# React + TypeScript + Vite
+# ColdTrack Web
+
+Copy `.env.example` to `.env.local` and provide `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_API_URL` before starting Vite.
+`VITE_API_URL` is the API origin without `/api/v1`. Use only the public publishable
+key in the browser; never provide a secret/service-role key. Restart Vite after
+changing its environment variables.
+
+Login uses Supabase Auth and then `GET /api/v1/me` to obtain the active profile
+and role. Supabase stores and refreshes the session; protected routes wait for
+session restoration after reload. Inactive/forbidden accounts are signed out
+and shown a Vietnamese error. Logout signs out the current browser session.
+Auth demo setters cannot override the server identity.
+Driver sessions are signed out on the web, including after reload; drivers use
+the mobile app. Pending accounts receive an administrator-approval notice.
+
+Public registration uses Supabase Auth with `full_name` metadata. With a session,
+the app loads `/me` and signs in; without a session, it returns to login with an
+email-confirmation notice. The new signup migration must be applied manually
+before trying registration. Phone is still shown on the form but is not saved
+by this signup migration. Password recovery and B2–B4 data remain mock.
+
+The signup trigger provisions profiles/access for Auth admin-created users too.
+Migrations must be applied manually before using registration or account creation.
+Validate the frontend with `npm run typecheck` and `npm run build`.
+
+## Vite template notes
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

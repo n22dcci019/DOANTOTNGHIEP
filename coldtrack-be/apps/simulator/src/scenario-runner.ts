@@ -1,6 +1,6 @@
 import type { Observation, Simulator } from './mqtt-client.js';
 import { VirtualClock } from './clock.js';
-export type Action={at:number;observe?:Observation;sample?:boolean;network?:boolean;reboot?:boolean;command?:{type:'set_relay_manual';state:'on'|'off';duration_seconds:number;key:string}|{type:'set_target_range';config_version_no:number;target_min:number;target_max:number;key:string};expect?:{relay?:string;mode?:string;config?:number};note?:string};
+export type Action={at:number;observe?:Observation;sample?:boolean;network?:boolean;reboot?:boolean;command?:{type:'set_relay_manual';state:'on'|'off';duration_seconds?:number|null;key:string}|{type:'set_relay_auto';key:string}|{type:'set_target_range';config_version_no:number;target_min:number;target_max:number;key:string};expect?:{relay?:string;mode?:string;config?:number};note?:string};
 export type Scenario={id:string;seed:number;description:string;actions:Action[];expectations:string[]};
 export type CommandAction=NonNullable<Action['command']>;
 // The command adapter is supplied by the integration harness/admin runner. It

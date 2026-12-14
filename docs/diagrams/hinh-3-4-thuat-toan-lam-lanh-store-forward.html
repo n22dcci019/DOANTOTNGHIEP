@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lưu đồ thuật toán điều khiển làm lạnh Hysteresis và Store-and-Forward</title>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+      background: #f0f2f5;
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .frame {
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 24px;
+      max-width: 1328px;
+      width: 100%;
+    }
+    .eyebrow {
+      font-family: 'Geist Mono', 'Consolas', ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #0f172a;
+      margin-bottom: 16px;
+    }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .frame { border: none; padding: 0; max-width: none; }
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+      .grid-bg { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Hình 3.4 · Mục 3.4.2 · Thuật toán biên</p>
+    <h1>Lưu đồ thuật toán điều khiển làm lạnh Hysteresis và Store-and-Forward</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 840" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="hinh-3-4-title hinh-3-4-desc">
+        <title id="hinh-3-4-title">Hình 3.4 - Thuật toán làm lạnh và Store-and-Forward</title>
+        <desc id="hinh-3-4-desc">Lưu đồ hai nhánh xử lý trên ESP32: điều khiển Relay theo vùng trễ Hysteresis 3,5-4,5°C giữ tối thiểu 30 giây và cơ chế Store-and-Forward ghi /buffer.jsonl gửi bù tối đa 10 bản ghi/lượt.</desc>
+        <defs>
+          <pattern id="drawio-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#eef1f5" stroke-width="0.8"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
+          </marker>
+          <marker id="arrow-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto">
+            <polygon points="8 0, 0 3, 8 6" fill="#475569"/>
+          </marker>
+          <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2c5282"/>
+          </marker>
+          <marker id="arrow-blue-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto">
+            <polygon points="8 0, 0 3, 8 6" fill="#2c5282"/>
+          </marker>
+          <marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#b85450"/>
+          </marker>
+          <marker id="arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#2e7d32"/>
+          </marker>
+          <marker id="arrow-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#9a6700"/>
+          </marker>
+          <marker id="arrow-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#6b3fa0"/>
+          </marker>
+          <marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polyline points="0 0, 8 3, 0 6" fill="none" stroke="#475569" stroke-width="1.2"/>
+          </marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        <rect class="grid-bg" width="100%" height="100%" fill="url(#drawio-grid)"/>
+        <rect x="28" y="28" width="588" height="728" rx="8" fill="#dae8fc" fill-opacity="0.32" stroke="#6c8ebf" stroke-width="1.2" stroke-dasharray="6,4"/>
+        <rect x="40" y="34" width="242" height="14" rx="2" fill="#ffffff"/>
+        <text x="44" y="44" fill="#1d4ed8" font-size="9" font-weight="600" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" letter-spacing="0.08em">NHÁNH 1 · ĐIỀU KHIỂN RELAY HYSTERESIS</text>
+        <rect x="644" y="28" width="608" height="728" rx="8" fill="#d5e8d4" fill-opacity="0.32" stroke="#82b366" stroke-width="1.2" stroke-dasharray="6,4"/>
+        <rect x="656" y="34" width="320" height="14" rx="2" fill="#ffffff"/>
+        <text x="660" y="44" fill="#2e7d32" font-size="9" font-weight="600" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" letter-spacing="0.08em">NHÁNH 2 · LƯU TRỮ ĐỆM – GỬI BÙ (STORE-AND-FORWARD)</text>
+        <line x1="248" y1="120" x2="248" y2="148" stroke="#2c5282" stroke-width="1.2" marker-end="url(#arrow-blue)"/>
+        <line x1="248" y1="220" x2="248" y2="252" stroke="#2c5282" stroke-width="1.2" marker-end="url(#arrow-blue)"/>
+        <path d="M 340,184 H 472 V 252" fill="none" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <line x1="248" y1="324" x2="248" y2="356" stroke="#2c5282" stroke-width="1.2" marker-end="url(#arrow-blue)"/>
+        <path d="M 340,288 H 364 V 384 H 380" fill="none" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <line x1="248" y1="428" x2="248" y2="464" stroke="#2c5282" stroke-width="1.2" marker-end="url(#arrow-blue)"/>
+        <path d="M 340,392 H 364 V 448 H 472 V 464" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 472,312 V 336 H 584 V 496 H 368" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 472,416 V 440 H 596 V 512 H 352" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="248" y1="540" x2="248" y2="576" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <path d="M 352,502 H 472 V 576" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 248,636 V 672" fill="none" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <path d="M 472,636 V 698 H 348" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="948" y1="120" x2="948" y2="148" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <path d="M 848,184 H 768 V 252" fill="none" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <path d="M 1048,184 H 1112 V 252" fill="none" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <line x1="768" y1="312" x2="768" y2="356" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <line x1="1112" y1="312" x2="1112" y2="348" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <path d="M 1020,384 H 884 V 282 H 864" fill="none" stroke="#b85450" stroke-width="1.2" marker-end="url(#arrow-red)"/>
+        <line x1="1112" y1="420" x2="1112" y2="452" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <path d="M 1204,488 H 1228 V 700 H 1048" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1112" y1="524" x2="1112" y2="552" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <line x1="1112" y1="608" x2="1112" y2="632" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <path d="M 1020,664 H 948 V 680" fill="none" stroke="#2e7d32" stroke-width="1.2" marker-end="url(#arrow-green)"/>
+        <path d="M 1204,664 H 1240 V 712 H 1048" fill="none" stroke="#475569" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 768,424 V 700 H 848" fill="none" stroke="#9a6700" stroke-width="1.2" marker-end="url(#arrow-amber)"/>
+        <rect x="148" y="64" width="200" height="56" rx="24" fill="#ffffff"/>
+        <rect x="148" y="64" width="200" height="56" rx="24" fill="#f5f5f5" stroke="#666666" stroke-width="1.2"/>
+        <text x="248" y="90" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Bắt đầu: Nhận T (°C)</text>
+        <text x="248" y="106" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Từ cảm biến DS18B20</text>
+        <polygon points="248,148 340,184 248,220 156,184" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="248" y="182" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">T hợp lệ?</text>
+        <text x="248" y="198" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Không phải NAN</text>
+        <rect x="380" y="252" width="184" height="60" rx="6" fill="#ffffff"/>
+        <rect x="380" y="252" width="184" height="60" rx="6" fill="#f8cecc" stroke="#b85450" stroke-width="1.2"/>
+        <text x="472" y="280" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Đặt want = OFF</text>
+        <text x="472" y="296" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Tắt an toàn khi lỗi</text>
+        <polygon points="248,252 340,288 248,324 156,288" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="248" y="286" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">T &gt; 4,5 °C ?</text>
+        <text x="248" y="302" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Ngưỡng trên</text>
+        <rect x="380" y="356" width="184" height="60" rx="6" fill="#ffffff"/>
+        <rect x="380" y="356" width="184" height="60" rx="6" fill="#d5e8d4" stroke="#82b366" stroke-width="1.2"/>
+        <text x="472" y="384" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Đặt want = ON</text>
+        <text x="472" y="400" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Yêu cầu làm lạnh</text>
+        <polygon points="248,356 340,392 248,428 156,392" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="248" y="390" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">T &lt; 3,5 °C ?</text>
+        <text x="248" y="406" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Ngưỡng dưới</text>
+        <rect x="128" y="464" width="240" height="40" rx="6" fill="#ffffff"/>
+        <rect x="128" y="464" width="240" height="40" rx="6" fill="#f5f5f5" stroke="#666666" stroke-width="1.2"/>
+        <text x="248" y="482" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Giữ trạng thái hiện tại</text>
+        <text x="248" y="498" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Vùng trễ 3,5 – 4,5 °C</text>
+        <polygon points="248,464 352,502 248,540 144,502" fill="#f8cecc" stroke="#b85450" stroke-width="1.2"/>
+        <text x="248" y="500" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Đổi &amp; giữ ≥ 30s?</text>
+        <text x="248" y="516" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">TEC_MIN_SWITCH_MS</text>
+        <rect x="128" y="576" width="240" height="60" rx="6" fill="#ffffff"/>
+        <rect x="128" y="576" width="240" height="60" rx="6" fill="#f8cecc" stroke="#b85450" stroke-width="1.2"/>
+        <text x="248" y="604" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Đóng/ngắt Relay (GPIO 32)</text>
+        <text x="248" y="620" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Cập nhật mốc thời gian</text>
+        <rect x="380" y="576" width="184" height="60" rx="6" fill="#ffffff"/>
+        <rect x="380" y="576" width="184" height="60" rx="6" fill="#f5f5f5" stroke="#666666" stroke-width="1.2"/>
+        <text x="472" y="604" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Giữ trạng thái cũ</text>
+        <text x="472" y="620" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Chống đóng ngắt liên tục</text>
+        <rect x="148" y="672" width="200" height="52" rx="24" fill="#ffffff"/>
+        <rect x="148" y="672" width="200" height="52" rx="24" fill="#f5f5f5" stroke="#666666" stroke-width="1.2"/>
+        <text x="248" y="696" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Kết thúc chu kỳ</text>
+        <text x="248" y="712" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Chờ chu kỳ 5s tiếp theo</text>
+        <rect x="848" y="64" width="200" height="56" rx="24" fill="#ffffff"/>
+        <rect x="848" y="64" width="200" height="56" rx="24" fill="#f5f5f5" stroke="#666666" stroke-width="1.2"/>
+        <text x="948" y="90" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Bắt đầu: Nhận Reading</text>
+        <text x="948" y="106" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Từ hàng đợi readQ</text>
+        <polygon points="948,148 1048,184 948,220 848,184" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="948" y="182" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">4G &amp; MQTT OK?</text>
+        <text x="948" y="198" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">mqtt.connected()</text>
+        <rect x="672" y="252" width="192" height="60" rx="6" fill="#ffffff"/>
+        <rect x="672" y="252" width="192" height="60" rx="6" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="768" y="280" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Đóng gói JSON</text>
+        <text x="768" y="296" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Kèm timestamp đo gốc</text>
+        <rect x="678" y="364" width="180" height="52" fill="#fff2cc" stroke="none"/>
+        <path d="M 678,364 V 416 A 90,8 0 0,0 858,416 V 364" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <ellipse cx="768" cy="364" rx="90" ry="8" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="768" y="392" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Ghi thẻ nhớ SD</text>
+        <text x="768" y="408" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">/buffer.jsonl</text>
+        <rect x="1012" y="252" width="200" height="60" rx="6" fill="#ffffff"/>
+        <rect x="1012" y="252" width="200" height="60" rx="6" fill="#d5e8d4" stroke="#82b366" stroke-width="1.2"/>
+        <text x="1112" y="280" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Publish MQTT</text>
+        <text x="1112" y="296" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Topic /telemetry</text>
+        <polygon points="1112,348 1204,384 1112,420 1020,384" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="1112" y="382" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Publish OK?</text>
+        <text x="1112" y="398" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">ACK từ Broker</text>
+        <polygon points="1112,452 1204,488 1112,524 1020,488" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="1112" y="486" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Còn đệm SD?</text>
+        <text x="1112" y="502" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">hasBacklog == true</text>
+        <rect x="1004" y="552" width="216" height="56" rx="6" fill="#ffffff"/>
+        <rect x="1004" y="552" width="216" height="56" rx="6" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="1112" y="578" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Gửi bù theo lô SD</text>
+        <text x="1112" y="594" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Tối đa 10 bản ghi/lượt</text>
+        <polygon points="1112,632 1204,664 1112,696 1020,664" fill="#fff2cc" stroke="#d6b656" stroke-width="1.2"/>
+        <text x="1112" y="662" fill="#0f172a" font-size="11" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Hết tệp đệm?</text>
+        <text x="1112" y="678" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">EOF</text>
+        <rect x="848" y="680" width="200" height="48" rx="24" fill="#ffffff"/>
+        <rect x="848" y="680" width="200" height="48" rx="24" fill="#f5f5f5" stroke="#666666" stroke-width="1.2"/>
+        <text x="948" y="702" fill="#0f172a" font-size="12" font-weight="600" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif" text-anchor="middle">Kết thúc chu kỳ</text>
+        <text x="948" y="718" fill="#334155" font-size="9" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">Xóa tệp khi đã gửi hết</text>
+        <rect x="344" y="164" width="40" height="14" rx="2" fill="#ffffff"/>
+        <text x="364" y="175" fill="#b85450" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">KHÔNG</text>
+        <rect x="256" y="226" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="268" y="237" fill="#2c5282" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="352" y="268" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="364" y="279" fill="#2e7d32" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="248" y="330" width="40" height="14" rx="2" fill="#ffffff"/>
+        <text x="268" y="341" fill="#475569" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">KHÔNG</text>
+        <rect x="352" y="372" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="364" y="383" fill="#475569" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="260" y="546" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="272" y="557" fill="#b85450" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="392" y="482" width="40" height="14" rx="2" fill="#ffffff"/>
+        <text x="412" y="493" fill="#475569" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">KHÔNG</text>
+        <rect x="784" y="164" width="40" height="14" rx="2" fill="#ffffff"/>
+        <text x="804" y="175" fill="#b85450" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">KHÔNG</text>
+        <rect x="1072" y="164" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="1084" y="175" fill="#2e7d32" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="928" y="364" width="40" height="14" rx="2" fill="#ffffff"/>
+        <text x="948" y="375" fill="#b85450" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">KHÔNG</text>
+        <rect x="1124" y="424" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="1136" y="435" fill="#2e7d32" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="1124" y="526" width="24" height="14" rx="2" fill="#ffffff"/>
+        <text x="1136" y="537" fill="#8a5a00" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">CÓ</text>
+        <rect x="1176" y="468" width="40" height="14" rx="2" fill="#ffffff"/>
+        <text x="1196" y="479" fill="#475569" font-size="8" font-weight="500" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" text-anchor="middle">KHÔNG</text>
+        <line x1="32" y1="786" x2="1248" y2="786" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="32" y="804" fill="#64748b" font-size="8" font-weight="600" font-family="'Geist Mono', 'Consolas', ui-monospace, monospace" letter-spacing="0.12em">CHÚ GIẢI</text>
+        <rect x="120" y="794" width="16" height="12" rx="2" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1"/>
+        <text x="144" y="804" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Luồng xử lý Hysteresis</text>
+        <rect x="402" y="794" width="16" height="12" rx="2" fill="#f8cecc" stroke="#b85450" stroke-width="1"/>
+        <text x="426" y="804" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Tác động Relay GPIO 32 / Lỗi</text>
+        <rect x="684" y="794" width="16" height="12" rx="2" fill="#d5e8d4" stroke="#82b366" stroke-width="1"/>
+        <text x="708" y="804" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Truyền tin MQTT trực tuyến</text>
+        <rect x="966" y="794" width="16" height="12" rx="2" fill="#fff2cc" stroke="#d6b656" stroke-width="1"/>
+        <text x="990" y="804" fill="#334155" font-size="10" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">Đệm JSON &amp; gửi bù thẻ SD</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

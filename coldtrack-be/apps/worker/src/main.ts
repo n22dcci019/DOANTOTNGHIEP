@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import pg from 'pg';
 import { validateEnvironment } from '../../../libs/config/environment.js';
 import { Publisher, publisherTransport } from './publisher.js';

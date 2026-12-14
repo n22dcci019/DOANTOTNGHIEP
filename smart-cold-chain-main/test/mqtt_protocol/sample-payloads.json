@@ -42,7 +42,7 @@
       "door_open": "not_sampled",
       "gps": "not_sampled",
       "relay_feedback": "not_measured",
-      "relay_gpio": "GPIO32=HIGH (commanded)"
+      "relay_gpio": "GPIO32=LOW (commanded)"
     }
   }
 }

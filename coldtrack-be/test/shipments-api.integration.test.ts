@@ -116,7 +116,7 @@ describe('shipments API 2.3 (real PostgreSQL and Supabase Auth)', () => {
     expect((await db.query('select customer_id from public.shipments where id=$1', [shipment.id])).rows[0].customer_id).toBe(accounts.a.id);
   });
   it('c: invalid width, boundaries and quarter-degree values fail validation', async () => {
-    for (const [min, max] of [[-20, -18.5], [-25.5, -18], [-20, -14.5], [-20.25, -18]]) {
+    for (const [min, max] of [[-20, -18.5], [-25.5, -18], [-20, 25.5], [-20.25, -18]]) {
       await error(await request('/shipments', 'a', 'POST', { product_type: prefix, temp_min: min, temp_max: max }), 400, 'VALIDATION_FAILED');
     }
   });

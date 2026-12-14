@@ -1,27 +1,27 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { createHash, randomBytes } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 import { sql, type Transaction } from 'kysely';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
 import type { DB } from '../../../../libs/database/schema.js';
 import { asService } from '../../../../libs/api/auth.js';
 import { ApiError, assertVersion } from '../../../../libs/api/errors.js';
-import { EMAIL_SENDER, type EmailSender } from '../../../../libs/email/email-sender.js';
-import type { AcceptInvitationDto, InviteDto, UpdateProfileDto } from './accounts.dto.js';
+import type {
+  AuditLogsQueryDto,
+  CreateAccountDto,
+  UpdateNotificationPreferencesDto,
+  UpdateProfileDto,
+  UpdateTemperatureThresholdsDto,
+} from './accounts.dto.js';
 
-export const invitationHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const isUniqueConflict = (error: unknown) => typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
 
 @Injectable()
 export class AccountsService {
-  private readonly logger = new Logger(AccountsService.name);
   private authClient?: SupabaseClient;
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly config: ConfigService,
-    @Inject(EMAIL_SENDER) private readonly email: EmailSender,
   ) {}
 
   private auth(): SupabaseClient {
@@ -36,6 +36,45 @@ export class AccountsService {
     return tx.insertInto('audit_logs').values({
       action, entity, entity_id: id, actor_id: actor, payload, created_at: new Date(),
     }).execute();
+  }
+
+  async getMe(userId: string) {
+    return asService(this.db, async tx => {
+      const account = await tx.selectFrom('profiles as p')
+        .innerJoin('account_access as a', 'a.user_id', 'p.id')
+        .innerJoin('roles as r', 'r.id', 'a.role_id')
+        .select(['p.id', 'p.full_name', 'p.phone', 'p.email', 'r.code as role_code', 'a.status'])
+        .where('p.id', '=', userId).executeTakeFirst();
+      if (account?.status === 'pending') throw new ApiError('ACCOUNT_PENDING');
+      if (!account || account.status !== 'active') throw new ApiError('ACCOUNT_INACTIVE');
+      return account;
+    });
+  }
+
+  async createAccount(actorRole: string, body: CreateAccountDto) {
+    if (actorRole !== 'admin') throw new ApiError('FORBIDDEN');
+    if (body.role === 'admin' || body.role === 'customer') throw new ApiError('VALIDATION_FAILED');
+    const role = await asService(this.db, tx => tx.selectFrom('roles').select(['id', 'code'])
+      .where('code', '=', body.role).executeTakeFirst());
+    if (!role) throw new ApiError('VALIDATION_FAILED');
+
+    let created;
+    try {
+      created = await this.auth().auth.admin.createUser({
+        email: body.email, password: body.password, email_confirm: true,
+        app_metadata: { coldtrack_role: role.code },
+        user_metadata: { full_name: body.full_name },
+      });
+    } catch {
+      // Do not pass Auth diagnostics or credentials to the exception logger.
+      throw new ApiError('INTERNAL');
+    }
+    if (created.error?.code === 'email_exists' || created.error?.code === 'user_already_exists') {
+      throw new ApiError('EMAIL_ALREADY_EXISTS');
+    }
+    if (created.error || !created.data.user) throw new ApiError('INTERNAL');
+    // The Auth trigger owns profile/access provisioning; do not insert twice.
+    return { id: created.data.user.id, email: created.data.user.email ?? body.email, role: role.code };
   }
 
   async updateProfile(userId: string, body: UpdateProfileDto) {
@@ -68,106 +107,6 @@ export class AccountsService {
     }
   }
 
-  async invite(actor: string, actorRole: string, body: InviteDto) {
-    // Defense in depth: an accidental permission grant must not allow a non-admin
-    // to mint an admin invitation.
-    if (body.role_code === 'admin' && actorRole !== 'admin') throw new ApiError('FORBIDDEN');
-    const token = randomBytes(32).toString('base64url');
-    const invitation = await asService(this.db, async tx => {
-      const role = await tx.selectFrom('roles').select('id').where('code', '=', body.role_code).executeTakeFirstOrThrow();
-      const row = await tx.insertInto('account_invitations').values({
-        token_hash: invitationHash(token), email: body.email, role_id: role.id, created_by: actor,
-        expires_at: sql<Date>`now() + interval '72 hours'`,
-      }).returning(['id', 'expires_at']).executeTakeFirstOrThrow();
-      await this.audit(tx, 'account.invite', 'account_invitations', row.id, actor, { role_code: body.role_code });
-      const link = new URL('/invitations/accept', this.config.get<string>('INVITATION_ACCEPT_URL') ?? 'http://localhost:5173');
-      link.searchParams.set('token', token);
-      await this.email.send({ to: body.email, subject: 'Lời mời tham gia ColdTrack', text: `Đăng ký tài khoản qua liên kết (hết hạn sau 72 giờ): ${link.href}` });
-      return row;
-    });
-    const expose = this.config.get<string>('NODE_ENV') === 'test' && this.config.get<string>('EXPOSE_INVITE_TOKEN_FOR_TEST') === 'true';
-    return { ...invitation, ...(expose ? { token } : {}) };
-  }
-
-  async accept(body: AcceptInvitationDto, requestId: string) {
-    const hash = invitationHash(body.token);
-    // GoTrue can return a generic 500 when two createUser calls race on the same
-    // email. Serialize the whole accept attempt across API processes using a
-    // session advisory lock, without starting the business transaction before
-    // Auth creation. FOR UPDATE below remains the authoritative one-use check.
-    // Reuse this same connection for DB work to avoid pool starvation by waiters.
-    return this.db.connection().execute(async connection => {
-      const deadline = Date.now() + 15000;
-      let acquired = false;
-      try {
-        while (!acquired) {
-          const result = await sql<{ acquired: boolean }>`select pg_try_advisory_lock(hashtextextended(${hash}, 22)) as acquired`.execute(connection);
-          acquired = result.rows[0].acquired;
-          if (!acquired) {
-            if (Date.now() >= deadline) throw new ApiError('NOT_FOUND');
-            await delay(25);
-          }
-        }
-        return await this.acceptLocked(connection, body, requestId, hash);
-      } finally {
-        if (acquired) await sql`select pg_advisory_unlock(hashtextextended(${hash}, 22))`.execute(connection);
-      }
-    });
-  }
-
-  private async acceptLocked(db: Database, body: AcceptInvitationDto, requestId: string, hash: string) {
-    // Read only what is needed for Auth creation. The authoritative check is
-    // repeated under FOR UPDATE after creating the Auth user, as agreed in 2.2.
-    const invitation = await asService(db, tx => tx.selectFrom('account_invitations').selectAll()
-      .where('token_hash', '=', hash).where('used_at', 'is', null).where('revoked_at', 'is', null)
-      .where('expires_at', '>', sql<Date>`clock_timestamp()`).executeTakeFirst());
-    if (!invitation) throw new ApiError('NOT_FOUND');
-    let created;
-    try {
-      created = await this.auth().auth.admin.createUser({ email: invitation.email, password: body.password, email_confirm: true });
-    } catch {
-      this.logger.error(`[${requestId}] Auth user creation failed`);
-      throw new ApiError('INTERNAL');
-    }
-    if (created.error || !created.data.user) {
-      // Auth's unique email constraint also prevents concurrent accept attempts
-      // from creating two users. Do not expose registration/token state.
-      if (created.error?.code === 'email_exists') throw new ApiError('NOT_FOUND');
-      this.logger.error(`[${requestId}] Auth user creation failed`);
-      throw new ApiError('INTERNAL');
-    }
-    const userId = created.data.user.id;
-    try {
-      return await asService(db, async tx => {
-        const locked = await tx.selectFrom('account_invitations').selectAll().where('id', '=', invitation.id).forUpdate().executeTakeFirst();
-        if (!locked || locked.used_at || locked.revoked_at) throw new ApiError('NOT_FOUND');
-        const valid = await tx.selectFrom('account_invitations').select('id').where('id', '=', locked.id)
-          .where('expires_at', '>', sql<Date>`clock_timestamp()`).executeTakeFirst();
-        if (!valid) throw new ApiError('NOT_FOUND');
-        await tx.insertInto('profiles').values({ id: userId, full_name: body.full_name, email: locked.email }).execute();
-        await tx.insertInto('account_access').values({
-          user_id: userId, role_id: locked.role_id, status: 'active', activated_by: locked.created_by, activated_at: new Date(),
-        }).execute();
-        await tx.updateTable('account_invitations').set({ used_at: new Date(), used_by: userId }).where('id', '=', locked.id).execute();
-        await this.audit(tx, 'account.invitation.accept', 'account_invitations', locked.id, userId, { user_id: userId });
-        return { user_id: userId, status: 'active' };
-      });
-    } catch (error) {
-      this.logger.warn(`[${requestId}] Invitation DB transaction failed; compensating Auth user_id=${userId}`);
-      try {
-        const deleted = await this.auth().auth.admin.deleteUser(userId);
-        if (deleted.error) throw deleted.error;
-      } catch {
-        this.logger.error(`[${requestId}] Auth compensation failed; manual cleanup required user_id=${userId}`);
-        throw new ApiError('INTERNAL');
-      }
-      if (isUniqueConflict(error)) throw new ApiError('CONFLICT');
-      // Prevent SQL errors containing registration data from entering generic logs.
-      if (error instanceof ApiError) throw error;
-      this.logger.error(`[${requestId}] Invitation DB transaction failed; Auth compensation completed user_id=${userId}`);
-      throw new ApiError('INTERNAL');
-    }
-  }
 
   async setStatus(actor: string, userId: string, status: 'active' | 'suspended') {
     if (status === 'suspended' && actor === userId) throw new ApiError('UNPROCESSABLE');
@@ -179,6 +118,185 @@ export class AccountsService {
       if (!updated) throw new ApiError('NOT_FOUND');
       await this.audit(tx, status === 'active' ? 'account.activate' : 'account.suspend', 'account_access', userId, actor, { status });
       return updated;
+    });
+  }
+
+  async listDrivers(actorRole: string) {
+    if (actorRole !== 'admin') throw new ApiError('FORBIDDEN');
+    return asService(this.db, async tx => {
+      const drivers = await tx.selectFrom('profiles as p')
+        .innerJoin('account_access as a', 'a.user_id', 'p.id')
+        .innerJoin('roles as r', 'r.id', 'a.role_id')
+        .select([
+          'p.id',
+          'p.full_name',
+          'p.phone',
+          'p.email',
+          'a.status',
+          'r.code as role_code',
+        ])
+        .where('r.code', '=', 'driver')
+        .orderBy('p.full_name')
+        .orderBy('p.id')
+        .execute();
+
+      const activeTrips = await tx.selectFrom('trips as t')
+        .innerJoin('vehicles as v', 'v.id', 't.vehicle_id')
+        .select([
+          't.id',
+          't.driver_id',
+          't.shipment_id',
+          't.device_id',
+          't.status',
+          'v.id as vehicle_id',
+          'v.plate as vehicle_plate',
+        ])
+        .where('t.status', 'in', ['scheduled', 'in_transit'])
+        .orderBy('t.departed_at', 'desc')
+        .orderBy('t.created_at', 'desc')
+        .execute();
+
+      const assignmentByDriver = new Map<string, (typeof activeTrips)[number]>();
+      for (const trip of activeTrips) {
+        if (!assignmentByDriver.has(trip.driver_id)) {
+          assignmentByDriver.set(trip.driver_id, trip);
+        }
+      }
+
+      return drivers.map(driver => {
+        const assigned = assignmentByDriver.get(driver.id);
+        return {
+          id: driver.id,
+          full_name: driver.full_name,
+          phone: driver.phone,
+          email: driver.email,
+          role_code: driver.role_code,
+          status: driver.status,
+          vehicle: assigned ? { id: assigned.vehicle_id, plate: assigned.vehicle_plate } : null,
+          current_trip: assigned ? {
+            id: assigned.id,
+            status: assigned.status,
+            shipment_id: assigned.shipment_id,
+            device_id: assigned.device_id,
+            vehicle_id: assigned.vehicle_id,
+          } : null,
+        };
+      });
+    });
+  }
+
+  private auditCursor(value: string) {
+    try {
+      if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error();
+      const decoded = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Record<string, unknown>;
+      if (Object.keys(decoded).sort().join(',') !== 'created_at,id' || typeof decoded.id !== 'string' ||
+        !/^\d+$/.test(decoded.id) || typeof decoded.created_at !== 'string' ||
+        !/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(decoded.created_at) || !Number.isFinite(Date.parse(decoded.created_at)) ||
+        new Date(decoded.created_at).toISOString() !== decoded.created_at.replace(/(\.\d{3})\d{3}Z$/, '$1Z')) throw new Error();
+      return { id: decoded.id, created_at: decoded.created_at };
+    } catch { throw new ApiError('VALIDATION_FAILED'); }
+  }
+
+  async listAuditLogs(actorRole: string, query: AuditLogsQueryDto) {
+    if (actorRole !== 'admin') throw new ApiError('FORBIDDEN');
+    const cursor = query.cursor === undefined ? undefined : this.auditCursor(query.cursor);
+    return asService(this.db, async tx => {
+      let rows = tx.selectFrom('audit_logs')
+        .selectAll()
+        .select(sql<string>`to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as('cursor_time'));
+      if (cursor) {
+        rows = rows.where(sql<boolean>`(created_at, id) < (${cursor.created_at}::timestamptz, ${cursor.id}::bigint)`);
+      }
+      const found = await rows.orderBy('created_at', 'desc').orderBy('id', 'desc').limit(query.limit + 1).execute();
+      const page = found.slice(0, query.limit);
+      const last = page.at(-1);
+      return {
+        items: page.map(({ cursor_time, ...item }) => { void cursor_time; return item; }),
+        next_cursor: found.length > query.limit && last
+          ? Buffer.from(JSON.stringify({ created_at: last.cursor_time, id: String(last.id) })).toString('base64url')
+          : null,
+      };
+    });
+  }
+
+  async getNotificationPreferences(userId: string) {
+    return asService(this.db, async tx => {
+      const latest = await tx.selectFrom('audit_logs')
+        .select('payload')
+        .where('entity', '=', 'notification_preferences')
+        .where('entity_id', '=', userId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      const raw = (latest?.payload ?? null) as Record<string, unknown> | null;
+      return {
+        email: typeof raw?.email === 'boolean' ? raw.email : true,
+        sms: typeof raw?.sms === 'boolean' ? raw.sms : false,
+        temperature: typeof raw?.temperature === 'boolean' ? raw.temperature : true,
+      };
+    });
+  }
+
+  async updateNotificationPreferences(userId: string, body: UpdateNotificationPreferencesDto) {
+    const next = { email: Boolean(body.email), sms: Boolean(body.sms), temperature: Boolean(body.temperature) };
+    return asService(this.db, async tx => {
+      await tx.insertInto('audit_logs').values({
+        action: 'profiles.update_notifications',
+        entity: 'notification_preferences',
+        entity_id: userId,
+        actor_id: userId,
+        payload: next,
+        created_at: new Date(),
+      }).execute();
+      return next;
+    });
+  }
+
+  async getTemperatureThresholds() {
+    return asService(this.db, async tx => {
+      const latest = await tx.selectFrom('audit_logs')
+        .select('payload')
+        .where('entity', '=', 'system_temperature_thresholds')
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      const raw = (latest?.payload ?? null) as Record<string, unknown> | null;
+      return {
+        min: -25,
+        max: 25,
+        defaultMin: typeof raw?.defaultMin === 'number' ? raw.defaultMin : -20,
+        defaultMax: typeof raw?.defaultMax === 'number' ? raw.defaultMax : -18,
+        nearMargin: typeof raw?.nearMargin === 'number' ? raw.nearMargin : 1,
+        criticalMargin: typeof raw?.criticalMargin === 'number' ? raw.criticalMargin : 2,
+      };
+    });
+  }
+
+  async updateTemperatureThresholds(actorId: string, actorRole: string, body: UpdateTemperatureThresholdsDto) {
+    if (actorRole !== 'admin') throw new ApiError('FORBIDDEN');
+    if (body.defaultMin >= body.defaultMax || body.criticalMargin <= body.nearMargin) {
+      throw new ApiError('VALIDATION_FAILED');
+    }
+    const next = {
+      min: -25,
+      max: 25,
+      defaultMin: body.defaultMin,
+      defaultMax: body.defaultMax,
+      nearMargin: body.nearMargin,
+      criticalMargin: body.criticalMargin,
+    };
+    return asService(this.db, async tx => {
+      await tx.insertInto('audit_logs').values({
+        action: 'settings.update_thresholds',
+        entity: 'system_temperature_thresholds',
+        entity_id: actorId,
+        actor_id: actorId,
+        payload: { ...next, reason: body.reason },
+        created_at: new Date(),
+      }).execute();
+      return next;
     });
   }
 }

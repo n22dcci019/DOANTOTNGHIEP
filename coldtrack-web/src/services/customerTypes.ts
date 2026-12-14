@@ -1,6 +1,19 @@
 ﻿import type { LoHang, NguoiDung } from '../mock/types';
 import type { AdminData, HistoryTrip, TemperatureConfig, DemoState } from './adminTypes';
-export interface ProductPreset { id: string; label: string; target: number; tolerance: number }
+export type ProductCategory = 'frozen' | 'chilled' | 'pharma' | 'produce';
+export type StandardSourceType = 'report' | 'web';
+export interface ProductPreset {
+  id: string;
+  label: string;
+  category?: ProductCategory;
+  target: number;
+  tolerance: number;
+  min?: number;
+  max?: number;
+  sourceType?: StandardSourceType;
+  standard?: string;
+  note?: string;
+}
 export interface CustomerConfig { products: ProductPreset[]; locations: { id: string; label: string }[]; packaging: string[]; temperature: TemperatureConfig; maxWeightKg: number; maxNotesLength: number; timeZoneOffset: string; pageSize: number }
 export interface ShipmentForm { pickup: string; delivery: string; product: string; weight: string; packaging: string; target: string; tolerance: string; date: string; time: string; notes: string }
 export type CustomerShipment = Pick<LoHang, 'ma' | 'tenHang' | 'soThung' | 'khoiLuongKg' | 'diemLay' | 'diemGiao' | 'thoiGianKhoiHanh' | 'thoiGianDuKienGiao' | 'thoiGianHoanThanh' | 'trangThai' | 'daiNhietMin' | 'daiNhietMax' | 'nhietDoHienTai' | 'nhietDoKetThuc' | 'ghiChu' | 'lyDoTuChoi' | 'quyCachDongGoi' | 'nhietDoMucTieu' | 'dungSai'>;

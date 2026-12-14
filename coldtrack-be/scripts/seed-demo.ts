@@ -21,7 +21,13 @@ const accounts = [
       };
     })),
 ];
-const deviceCodes = ['SIM-01', 'SIM-02', 'SIM-03', 'SIM-04', 'CT-001'];
+const demoVehicles = [
+  { code: 'SIM-01', plate: '51C-801.02' },
+  { code: 'SIM-02', plate: '51C-801.03' },
+  { code: 'SIM-03', plate: '61C-402.04' },
+  { code: 'SIM-04', plate: '65C-305.05' },
+  { code: 'CT-001', plate: '51C-801.01' },
+] as const;
 
 function readIfPresent(path: string) {
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
@@ -123,10 +129,12 @@ async function seed() {
         }
       }
 
-      for (const code of deviceCodes) {
-        const plate = `DEMO-${code}`;
+      for (const { code, plate } of demoVehicles) {
+        const legacyPlate = `DEMO-${code}`;
+        await db.query(`update public.vehicles set plate = $1
+          where plate = $2 and not exists (select 1 from public.vehicles where plate = $1)`, [plate, legacyPlate]);
         await db.query(`insert into public.vehicles (plate, temp_capacity_min, temp_capacity_max, payload_kg, status)
-          values ($1, -25, -15, 1000, 'active') on conflict (plate) do nothing`, [plate]);
+          values ($1, -25, 25, 1000, 'active') on conflict (plate) do nothing`, [plate]);
         const vehicle = await db.query<{ id: string }>('select id from public.vehicles where plate = $1', [plate]);
         const vehicleId = vehicle.rows[0].id;
         const simulated = code.startsWith('SIM-');

@@ -2,7 +2,7 @@
 import type { TemperatureConfig } from '../services/adminTypes';
 import { customerMockConfig } from './customer';
 export interface PublicMilestone { title: string; time: string; location: string; temperature?: number; done: boolean }
-export interface PublicTracking { code: string; product: string; status: string; min: number; max: number; temperature: number; humidity: number; location: string; eta: string; origin: string; destination: string; milestones: PublicMilestone[] }
+export interface PublicTracking { code: string; product: string; status: string; min: number; max: number; temperature?: number; humidity: number; location: string; eta: string; origin: string; destination: string; milestones: PublicMilestone[]; isLive?: boolean }
 export interface Testimonial { id: string; title: string; quote: string; name: string; role: string; initials: string }
 export const LANDING_MOCK_OPTIONS = { delayMs: 180, codeMaxLength: 40 };
 export const LANDING_TESTIMONIALS: Testimonial[] = [

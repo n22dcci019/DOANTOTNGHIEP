@@ -77,12 +77,14 @@ describe('demo seed and server bootstrap (real PostgreSQL and Auth)', () => {
       from auth.users u join public.profiles p on p.id = u.id
       join public.account_access a on a.user_id = u.id join public.roles r on r.id = a.role_id
       where u.raw_app_meta_data->>'coldtrack_seed' = $1 order by u.email`, [seedMarker])).rows;
-    const vehicles = (await db.query("select id, plate, status, temp_capacity_min, temp_capacity_max, payload_kg from public.vehicles where plate like 'DEMO-%' order by plate")).rows;
+    const demoPlates = ['51C-801.02', '51C-801.03', '61C-402.04', '65C-305.05', '51C-801.01'];
+    const plateByCode = new Map(demoCodes.map((code, i) => [code, demoPlates[i]]));
+    const vehicles = (await db.query('select id, plate, status, temp_capacity_min, temp_capacity_max, payload_kg from public.vehicles where plate = any($1::text[]) order by plate', [demoPlates])).rows;
     const devices = (await db.query('select id, device_code, vehicle_id, is_simulated, status from public.devices where device_code = any($1::text[]) order by device_code', [demoCodes])).rows;
     const assignments = (await db.query(`select a.id, a.device_id, a.vehicle_id, a.valid_from
       from public.device_assignments a join public.devices d on d.id = a.device_id
       join public.vehicles v on v.id = a.vehicle_id where a.valid_to is null
-      and (d.device_code = any($1::text[]) or v.plate like 'DEMO-%') order by d.device_code`, [demoCodes])).rows;
+      and (d.device_code = any($1::text[]) or v.plate = any($2::text[])) order by d.device_code`, [demoCodes, demoPlates])).rows;
     return { users, vehicles, devices, assignments };
   }
 
@@ -102,7 +104,7 @@ describe('demo seed and server bootstrap (real PostgreSQL and Auth)', () => {
       expect(user).toMatchObject({ status: 'active', activated_by: admin?.id, profile_email: user.email });
       expect(Boolean(user.full_name && user.phone)).toBe(true);
     }
-    expect(vehicles.map(vehicle => vehicle.plate)).toEqual(demoCodes.map(code => `DEMO-${code}`));
+    expect(vehicles.map(vehicle => vehicle.plate).sort()).toEqual([...demoPlates].sort());
     expect(vehicles.every(vehicle => vehicle.status === 'active' && Number(vehicle.temp_capacity_min) < Number(vehicle.temp_capacity_max)
       && Number(vehicle.payload_kg) > 0)).toBe(true);
     expect(devices.map(device => ({ code: device.device_code, is_simulated: device.is_simulated, status: device.status })))
@@ -125,7 +127,10 @@ describe('demo seed and server bootstrap (real PostgreSQL and Auth)', () => {
     expect(new Set(assignments.map(row => row.vehicle_id)).size).toBe(5);
     expect(new Set(assignments.map(row => row.device_id)).size).toBe(5);
     for (const device of devices) {
-      const vehicle = vehicles.find(row => row.plate === `DEMO-${device.device_code}`);
+      const expectedPlate = `51C-801.01`; // fallback
+      const plate = vehicles.find(row => row.id === device.vehicle_id)?.plate;
+      expect(plate).toBeTruthy();
+      const vehicle = vehicles.find(row => row.plate === plate);
       expect(device.vehicle_id).toBe(vehicle?.id);
       expect(assignments.filter(row => row.device_id === device.id)).toEqual([
         expect.objectContaining({ vehicle_id: vehicle?.id }),

@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { connectAsync, type MqttClient } from 'mqtt';
+import { isLocalBrokerHost, parseProtocolVersion, tlsOptionsForUrl } from '../../../libs/platform/mqtt-tls.js';
 import { telemetrySchema } from '../../ingest/src/schemas.js';
 import { RealClock, type Clock } from './clock.js';
 import { Firmware } from './firmware-behavior.js';
@@ -9,7 +9,7 @@ import { Journal, type JournalRecord } from './journal.js';
 import { SessionStore } from './session-store.js';
 
 export type Observation={temperature?:number|null;door?:boolean;timeGood?:boolean;humidity?:number;gpsOk?:boolean;tempOk?:boolean;doorOk?:boolean;humidityOk?:boolean};
-export type SimulatorOptions={device:string;password:string;url:string;caFile:string;directory:string;clock?:Clock;log?:(record:Record<string,unknown>)=>void};
+export type SimulatorOptions={device:string;password:string;url:string;caFile?:string;username?:string;directory:string;clock?:Clock;log?:(record:Record<string,unknown>)=>void};
 export class Simulator {
   readonly boot=randomUUID(); readonly store:SessionStore;readonly journal:Journal;readonly firmware:Firmware; readonly clock:Clock;
   private client?:MqttClient;private sequence=0;private order=0;private connection?:string;private syncing?:Promise<void>;private announced=false;
@@ -30,8 +30,11 @@ export class Simulator {
   async connect() {
     if(this.connected) return;
     await this.client?.endAsync(true); this.connection=randomUUID();
-    const client=await connectAsync(this.options.url,{username:this.options.device,password:this.options.password,
-      ca:readFileSync(this.options.caFile),rejectUnauthorized:true,protocolVersion:5,reconnectPeriod:0,connectTimeout:5000,
+    const url=new URL(this.options.url);
+    const local=isLocalBrokerHost(url.hostname);
+    const tls=tlsOptionsForUrl(url,this.options.caFile);
+    const client=await connectAsync(this.options.url,{username:this.options.username||this.options.device,password:this.options.password,
+      ...tls,protocolVersion:parseProtocolVersion(process.env.MQTT_PROTOCOL_VERSION),reconnectPeriod:0,connectTimeout:local?5000:10000,
       clean:true,clientId:`sim-${this.options.device}-${this.connection}`,queueQoSZero:false,
       will:{topic:`devices/${this.options.device}/status`,payload:Buffer.from(JSON.stringify(this.status('offline'))),qos:1,retain:true}});
     this.client=client;client.on('error',()=>this.log({event:'simulator_transport_error',device_code:this.options.device}));
@@ -93,7 +96,7 @@ export class Simulator {
     if(topic===`devices/${this.options.device}/sync-acks`){
       if(typeof value==='object'&&value!==null&&'device_code'in value&&value.device_code===this.options.device&&'schema_version'in value&&value.schema_version===1&&'kind'in value&&'message_id'in value&&typeof value.kind==='string'&&typeof value.message_id==='string')this.journal.acknowledge(value.kind,value.message_id);
     }else if(topic===`devices/${this.options.device}/commands`){
-      const before=`${this.firmware.relay}:${this.firmware.mode}`;const ack=this.firmware.command(value);this.transition(before);if(ack){this.enqueue('command_ack',ack.ack_id,'command-acks',ack);await this.flush();}
+      const before=`${this.firmware.relay}:${this.firmware.mode}`;const ack=this.firmware.command(value);this.transition(before);if(ack){this.enqueue('command_ack',ack.ack_id,'command-acks',ack);await this.flush();if(ack.result==='applied')await this.sample();}
     }
   }
   async flush() {
@@ -102,8 +105,9 @@ export class Simulator {
       const record=this.journal.pending().find(r=>!sent.has(`${r.kind}:${r.id}`));if(!record)break;
       sent.add(`${record.kind}:${record.id}`);
       let timer:NodeJS.Timeout|undefined;
+      const timeoutMs=isLocalBrokerHost(new URL(this.options.url).hostname)?2500:8000;
       try{await Promise.race([this.client.publishAsync(record.topic,record.bytes,{qos:1,retain:false}),
-        new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('publish timeout')),2500);})]);}catch{break;}finally{clearTimeout(timer);}
+        new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('publish timeout')),timeoutMs);})]);}catch{break;}finally{clearTimeout(timer);}
     }})();
     try{await this.syncing;}finally{this.syncing=undefined;}
   }

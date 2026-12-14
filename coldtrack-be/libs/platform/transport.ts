@@ -1,18 +1,14 @@
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { connect } from 'mqtt';
 import pg from 'pg';
 import { validateEnvironment } from '../config/environment.js';
+import { resolveServiceMqttConfig, safeMqttErrorCode } from './mqtt-tls.js';
 
 // Infrastructure only: no telemetry subscriptions, ACKs or command publication.
 export async function startTransport(role: 'ingest' | 'publisher') {
   const env = validateEnvironment(process.env);
-  const { MQTT_URL, MQTT_CA_FILE, SERVICE_USER, SERVICE_PASSWORD } = process.env;
-  if (!MQTT_URL || !MQTT_CA_FILE || SERVICE_USER !== `svc-${role}` || !SERVICE_PASSWORD) {
-    throw new Error(`MQTT_URL, MQTT_CA_FILE and credentials for svc-${role} are required`);
-  }
-  if (new URL(MQTT_URL).protocol !== 'mqtts:') throw new Error('MQTT_URL requires TLS');
+  const transport = resolveServiceMqttConfig(role, process.env);
   const db = new Kysely<Record<string, never>>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
@@ -22,17 +18,21 @@ export async function startTransport(role: 'ingest' | 'publisher') {
       }).on('error', () => console.warn(`${role}: DB disconnected`)),
     }),
   });
-  const mqtt = connect(MQTT_URL, {
-    ca: readFileSync(MQTT_CA_FILE),
-    username: SERVICE_USER,
-    password: SERVICE_PASSWORD,
+  const mqtt = connect(transport.url, {
+    ...(transport.ca ? { ca: transport.ca } : {}),
+    ...(transport.servername ? { servername: transport.servername } : {}),
+    username: transport.username,
+    password: transport.password,
     rejectUnauthorized: true,
     reconnectPeriod: 5000,
-    connectTimeout: 5000,
+    connectTimeout: transport.connectTimeoutMs,
+    protocolVersion: transport.protocolVersion,
     clientId: `coldtrack-${role}`,
   });
   mqtt.on('connect', () => console.log(`${role}: MQTT connected`));
-  mqtt.on('error', () => console.warn(`${role}: MQTT connection error; retrying`));
+  mqtt.on('error', (error) =>
+    console.warn(`${role}: MQTT connection error (${safeMqttErrorCode(error)}); retrying`),
+  );
   let wasConnected = false;
   let checking = false;
   const checkDatabase = async () => {

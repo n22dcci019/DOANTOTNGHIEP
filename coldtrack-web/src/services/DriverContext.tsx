@@ -2,16 +2,102 @@
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { createDriverService } from './driverService';
+import { createDriverApiService } from './driverApiService';
+import { getApiBaseUrl } from './apiClient';
 import type { DriverData, DriverService } from './driverTypes';
 import type { DemoState } from './adminTypes';
-interface Value { data: DriverData | null; loading: boolean; error: string; service: DriverService; refresh: () => Promise<void>; demoState: (state: DemoState) => void }
+
+const LIVE_POLL_INTERVAL_MS = 10_000;
+
+interface Value {
+  data: DriverData | null;
+  loading: boolean;
+  error: string;
+  service: DriverService;
+  refresh: () => Promise<void>;
+  demoState: (state: DemoState) => void;
+}
 const DriverContext = createContext<Value | null>(null);
 export function DriverProvider({ children, service: supplied }: { children: ReactNode; service?: DriverService }) {
-  const { currentUser } = useAuth(); const service = useMemo(() => supplied ?? createDriverService(currentUser), [supplied, currentUser.id]);
-  const [data, setData] = useState<DriverData | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const request = useRef(0);
-  const refresh = useCallback(async () => { const id = ++request.current; setLoading(true); setError(''); try { const result = await service.load(); if (id === request.current) setData(result); } catch (failure) { if (id === request.current) { setError(failure instanceof Error ? failure.message : 'Không thể tải dữ liệu.'); setData(null); } } finally { if (id === request.current) setLoading(false); } }, [service]);
-  useEffect(() => { setData(null); void refresh(); return () => { request.current++; }; }, [refresh]);
-  return <DriverContext.Provider value={{ data, loading, error, service, refresh, demoState: state => { service.setDemoState?.(state); void refresh(); } }}>{children}</DriverContext.Provider>;
+  const { currentUser } = useAuth();
+  const service = useMemo(
+    () => supplied ?? (getApiBaseUrl() ? createDriverApiService(currentUser) : createDriverService(currentUser)),
+    [supplied, currentUser.id],
+  );
+  const [data, setData] = useState<DriverData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const refresh = useCallback(async () => {
+    const id = ++request.current;
+    setLoading(true);
+    setError('');
+    try {
+      const result = await service.load();
+      if (id === request.current) setData(result);
+    } catch (failure) {
+      if (id === request.current) {
+        setError(failure instanceof Error ? failure.message : 'Không thể tải dữ liệu.');
+        setData(null);
+      }
+    } finally {
+      if (id === request.current) setLoading(false);
+    }
+  }, [service]);
+  const refreshSilent = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const result = await service.load();
+      if (id === request.current) setData(result);
+    } catch {
+      /* Keep current data intact during background polling. */
+    }
+  }, [service]);
+  useEffect(() => {
+    setData(null);
+    void refresh();
+    return () => {
+      request.current++;
+    };
+  }, [refresh]);
+  useEffect(() => {
+    const isLiveApi = !supplied && import.meta.env.VITE_DEMO !== 'true' && Boolean(getApiBaseUrl());
+    if (!isLiveApi || typeof window === 'undefined' || typeof document === 'undefined') return;
+    const onVisible = () => {
+      if (!document.hidden) void refreshSilent();
+    };
+    const timer = window.setInterval(onVisible, LIVE_POLL_INTERVAL_MS);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [supplied, refreshSilent]);
+  return (
+    <DriverContext.Provider
+      value={{
+        data,
+        loading,
+        error,
+        service,
+        refresh,
+        demoState: state => {
+          service.setDemoState?.(state);
+          void refresh();
+        },
+      }}
+    >
+      {children}
+    </DriverContext.Provider>
+  );
 }
-export function useDriver() { const context = useContext(DriverContext); if (!context) throw new Error('DriverProvider is required'); return context; }
-export function useOptionalDriver() { return useContext(DriverContext); }
+export function useDriver() {
+  const context = useContext(DriverContext);
+  if (!context) throw new Error('DriverProvider is required');
+  return context;
+}
+export function useOptionalDriver() {
+  return useContext(DriverContext);
+}

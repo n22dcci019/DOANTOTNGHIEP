@@ -19,3 +19,7 @@
     flex-direction: column;
   }
 }
+
+.leaflet-marker-icon.coldtrack-vehicle-marker {
+  transition: transform 0.85s linear;
+}

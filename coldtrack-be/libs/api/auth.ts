@@ -49,6 +49,7 @@ export class AuthGuard implements CanActivate {
         .innerJoin('roles as r', 'r.id', 'a.role_id')
         .select(['a.status', 'a.role_id', 'r.code'])
         .where('a.user_id', '=', userId).executeTakeFirst();
+      if (access?.status === 'pending') throw new ApiError('ACCOUNT_PENDING');
       if (!access || access.status !== 'active') throw new ApiError('ACCOUNT_INACTIVE');
       const permissions = await tx.selectFrom('role_permissions as rp')
         .innerJoin('permissions as p', 'p.id', 'rp.permission_id')

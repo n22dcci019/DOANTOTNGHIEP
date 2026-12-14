@@ -1,0 +1,45 @@
+const EARTH_RADIUS_KM = 6371.0088;
+
+function toRadians(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+export function haversineDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const dLat = toRadians(lat2 - lat1);
+  const dLng = toRadians(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const clamped = Math.min(1, Math.max(0, a));
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(clamped));
+}
+
+export function calculateRouteDistanceKm(points: ReadonlyArray<{ lat: number; lng: number }>): number {
+  if (points.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += haversineDistanceKm(points[i - 1].lat, points[i - 1].lng, points[i].lat, points[i].lng);
+  }
+  return Math.round(total * 1000) / 1000;
+}
+
+export function filterStationaryPoints<T extends { lat: number; lng: number }>(
+  points: ReadonlyArray<T>,
+  minDistanceMeters = 10,
+): T[] {
+  if (points.length <= 2) return [...points];
+  const minKm = minDistanceMeters / 1000;
+  const kept: T[] = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = kept[kept.length - 1];
+    if (haversineDistanceKm(prev.lat, prev.lng, points[i].lat, points[i].lng) >= minKm) {
+      kept.push(points[i]);
+    }
+  }
+  const last = points[points.length - 1];
+  const prev = kept[kept.length - 1];
+  if (haversineDistanceKm(prev.lat, prev.lng, last.lat, last.lng) >= 0.001 || kept.length === 1) {
+    kept.push(last);
+  }
+  return kept;
+}

@@ -19,7 +19,6 @@ export const telemetrySchema = z.object({
   const invalid = (path: string) => ctx.addIssue({ code: 'custom', path: [path], message: 'Inconsistent fields' });
   if (value.time_source === 'unknown' && value.time_quality !== 'unknown') invalid('time_quality');
   if (value.time_source !== 'unknown' && value.measured_at_device === null) invalid('measured_at_device');
-  if (value.control_mode === 'manual' && value.manual_expires_at === null) invalid('manual_expires_at');
   if (value.control_mode === 'auto' && value.manual_expires_at !== null) invalid('manual_expires_at');
   if (value.gps.fix && (value.gps.lat === null || value.gps.lng === null)) invalid('gps');
 }).transform(value => ({ ...value, measured_at_device: value.time_source === 'unknown' ? null : value.measured_at_device }));

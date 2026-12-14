@@ -27,6 +27,7 @@ inline void applyTemperature(JsonDocument &d, const TemperatureSample &sample) {
 }
 
 void beginTemperature();
+void restartTemperature();
 bool pollTemperature(TemperatureSample &sample);
 unsigned temperatureGpio();
 }  // namespace MqttTest

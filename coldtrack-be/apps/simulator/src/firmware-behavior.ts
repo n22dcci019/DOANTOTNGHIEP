@@ -5,8 +5,9 @@ import { SessionStore, type StoredAck } from './session-store.js';
 
 const base = { schema_version:z.literal(1),command_id:z.uuid().transform(v=>v.toLowerCase()),issued_at:z.iso.datetime({offset:true}),expires_at:z.iso.datetime({offset:true}) };
 const commandSchema=z.discriminatedUnion('type',[
-  z.object({...base,type:z.literal('set_target_range'),config_version_no:z.number().int().min(1),target_min:z.number().min(-25).max(-15).multipleOf(0.5),target_max:z.number().min(-25).max(-15).multipleOf(0.5)}).strict(),
-  z.object({...base,type:z.literal('set_relay_manual'),state:z.enum(['on','off']),duration_seconds:z.number().int().min(1).max(1800)}).strict(),
+  z.object({...base,type:z.literal('set_target_range'),config_version_no:z.number().int().min(1),target_min:z.number().min(-25).max(25).multipleOf(0.5),target_max:z.number().min(-25).max(25).multipleOf(0.5)}).strict(),
+  z.object({...base,type:z.literal('set_relay_manual'),state:z.enum(['on','off']),duration_seconds:z.number().int().min(1).max(1800).nullable().optional().default(null)}).strict(),
+  z.object({...base,type:z.literal('set_relay_auto')}).strict(),
 ]);
 export class Firmware {
   relay: 'on'|'off' = 'off'; mode: 'auto'|'manual' = 'auto';
@@ -18,12 +19,12 @@ export class Firmware {
   private auto() { this.mode='auto';this.deadline=null;this.expiresUtc=null; }
   tick() {
     if(this.deadline!==null && this.clock.monotonic()>=this.deadline) this.auto();
+    if(this.mode==='manual') return;
     if(!this.tempOk || this.temperature===null) return;
     const hot=this.temperature>this.store.state.max;
-    if(this.mode==='manual' && !(hot && this.relay==='off')) return;
     const desired=hot?'on':this.temperature<this.store.state.min?'off':this.relay;
     if(desired!==this.relay && this.clock.monotonic()-this.changedAt>=45000) {
-      this.change(desired); if(hot) this.auto();
+      this.change(desired);
     }
   }
   command(input: unknown): StoredAck | undefined {
@@ -37,7 +38,11 @@ export class Firmware {
     else if(c.type==='set_target_range') {
       if(c.target_max-c.target_min<2) reject('invalid_range');
       else if(c.config_version_no<=(this.store.state.config_version_no??0)) reject('stale_config_version');
-      else { Object.assign(this.store.state,{config_version_no:c.config_version_no,min:c.target_min,max:c.target_max});this.auto();this.tick(); }
+      else { Object.assign(this.store.state,{config_version_no:c.config_version_no,min:c.target_min,max:c.target_max});this.tick(); }
+    } else if(c.type==='set_relay_auto') {
+      this.auto();this.tick();
+    } else if(c.duration_seconds===null) {
+      this.change(c.state);this.mode='manual';this.deadline=null;this.expiresUtc=null;
     } else {
       const remaining=45000-(this.clock.monotonic()-this.changedAt);
       if(c.state!==this.relay && remaining>0) reject('min_switch_interval',Math.ceil(remaining/1000));

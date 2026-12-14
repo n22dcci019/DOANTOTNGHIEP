@@ -4,7 +4,17 @@ export interface Driver { id: string; userId?: string; name: string; phone: stri
 export interface Telemetry { time: string; temperature: number; humidity: number; battery: number; connection: string; location: string }
 export interface Settings { profile: NguoiDung; notifications: { email: boolean; sms: boolean; temperature: boolean }; temperature: TemperatureConfig; thresholdDesignId?: string }
 export interface MapPoint { id: string; x: number; y: number; label: string }
-export interface HistoryTrip extends ChuyenLichSu { rangeMin: number; rangeMax: number; driverId?: string; customerId?: string }
+export interface HistoryTrip extends ChuyenLichSu {
+  rangeMin: number;
+  rangeMax: number;
+  driverId?: string;
+  customerId?: string;
+  tripId?: string;
+  departedAt?: string | null;
+  completedAt?: string | null;
+  distanceKm?: number | null;
+  durationSeconds?: number | null;
+}
 export interface AdminData {
   shipments: LoHang[]; requests: LoHang[]; vehicles: Xe[]; drivers: Driver[]; alerts: CanhBao[];
   history: HistoryTrip[]; logs: NhatKyHoatDong[]; telemetry: Record<string, Telemetry[]>;

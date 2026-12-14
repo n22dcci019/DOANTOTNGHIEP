@@ -443,6 +443,17 @@ export interface TemperatureConfigVersions {
   version: Generated<number>;
 }
 
+export interface TripGpsPoints {
+  created_at: Generated<Timestamp>;
+  device_id: string;
+  id: Generated<Int8>;
+  lat: number;
+  lng: number;
+  recorded_at: Generated<Timestamp>;
+  temperature_c: Numeric | null;
+  trip_id: string;
+}
+
 export interface Trips {
   completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -462,8 +473,11 @@ export interface Trips {
    * No automatic pass/default result on completion. Evaluation is implemented later.
    */
   result: string | null;
+  route_points_count: number | null;
   shipment_id: string;
   status: Generated<string>;
+  total_distance_km: number | null;
+  total_duration_seconds: number | null;
   updated_at: Generated<Timestamp>;
   vehicle_id: string;
   version: Generated<number>;
@@ -514,6 +528,7 @@ export interface DB {
   telemetry_readings: TelemetryReadings;
   telemetry_rollups_minute: TelemetryRollupsMinute;
   temperature_config_versions: TemperatureConfigVersions;
+  trip_gps_points: TripGpsPoints;
   trips: Trips;
   vehicles: Vehicles;
 }

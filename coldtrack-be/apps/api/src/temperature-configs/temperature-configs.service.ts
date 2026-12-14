@@ -28,7 +28,7 @@ export class TemperatureConfigsService {
 
   async create(principal: Principal, id: string, body: CreateTemperatureConfigDto) {
     if (principal.roleCode !== 'admin') throw new ApiError('FORBIDDEN');
-    if (!Number.isFinite(body.target_min) || !Number.isFinite(body.target_max) || body.target_min < -25 || body.target_max > -15 ||
+    if (!Number.isFinite(body.target_min) || !Number.isFinite(body.target_max) || body.target_min < -25 || body.target_max > 25 ||
         body.target_max - body.target_min < 2 || !Number.isInteger(body.target_min * 2) || !Number.isInteger(body.target_max * 2)) {
       throw new ApiError('VALIDATION_FAILED');
     }

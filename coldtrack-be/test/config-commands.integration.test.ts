@@ -128,7 +128,7 @@ describe('config, commands and ACK migration (real PostgreSQL)', () => {
 
   it('c: enforces temperature boundaries, width at least 2 and half-degree steps', async () => {
     const update = 'update public.temperature_config_versions set target_min = $1, target_max = $2 where id = $3';
-    for (const [min, max] of [[-19, -20], [-20, -20], [-20, -19.5], [-20, -19], [-20.5, -19], [-25.5, -22], [-20, -14.5], [-20.25, -18], [-20.5, -18.25]]) {
+    for (const [min, max] of [[-19, -20], [-20, -20], [-20, -19.5], [-20, -19], [-20.5, -19], [-25.5, -22], [-20, 25.5], [-20.25, -18], [-20.5, -18.25]]) {
       await rejects(update, [min, max, own.config], '23514', 'temperature_config_versions_range_minimum_width_2_check');
     }
     for (const [min, max] of [[-25, -15], [-20, -18], [-20.5, -18]]) {
@@ -154,15 +154,13 @@ describe('config, commands and ACK migration (real PostgreSQL)', () => {
     }
   });
 
-  it('f: relay commands need a trip, state and duration, and forbid a config reference', async () => {
-    for (const field of ['trip_id', 'state', 'duration_seconds']) {
-      await rejects(`update public.device_commands set ${field} = null where id = $1`, [ownCommandId], '23514', 'device_commands_type_fields');
-    }
+  it('f: relay commands require state, forbid config, and allow nullable trip/duration', async () => {
+    await rejects('update public.device_commands set state = null where id = $1', [ownCommandId], '23514', 'device_commands_type_fields');
     for (const duration of [0, 1801]) {
       await rejects('update public.device_commands set duration_seconds = $1 where id = $2', [duration, ownCommandId]);
     }
     await rejects('update public.device_commands set config_version_id = $1 where id = $2', [own.config, ownCommandId], '23514', 'device_commands_type_fields');
-    for (const duration of [1, 1800]) {
+    for (const duration of [null, 1, 1800]) {
       await isolated(() => db.query('update public.device_commands set duration_seconds = $1 where id = $2', [duration, ownCommandId]));
     }
   });

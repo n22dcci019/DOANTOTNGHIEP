@@ -24,6 +24,12 @@ void beginTemperature() {
   sensor.setWaitForConversion(false);
 }
 
+void restartTemperature() {
+  conversionStarted = false;
+  finished = false;
+  cached = temperatureError("not_sampled");
+}
+
 bool pollTemperature(TemperatureSample &sample) {
   if (!finished && !conversionStarted) {
     if (!sensor.getAddress(address, 0)) cached = temperatureError("not_found");

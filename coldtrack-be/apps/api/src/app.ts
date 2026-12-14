@@ -14,6 +14,7 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { TemperatureConfigsModule } from './temperature-configs/temperature-configs.module.js';
 import { RelayCommandsModule } from './relay-commands/relay-commands.module.js';
 import { AlertsModule } from './alerts/alerts.module.js';
+import { AssistantModule } from './assistant/assistant.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { AlertsModule } from './alerts/alerts.module.js';
     RelayCommandsModule,
     AlertsModule,
     DevicesModule,
+    AssistantModule,
   ],
 })
 export class AppModule {}

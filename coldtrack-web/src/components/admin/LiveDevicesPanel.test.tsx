@@ -1,0 +1,399 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { LiveDevicesPanel } from './LiveDevicesPanel';
+import type { DevicesApiClient, LiveDeviceLatestState, LiveDeviceSummary, LiveTelemetryResponse } from '../../services/devicesApi';
+
+afterEach(cleanup);
+
+const recentIso = (offsetMs = 5_000) => new Date(Date.now() - offsetMs).toISOString();
+
+const ct001: LiveDeviceSummary = {
+  id: '3b43dacf-fa7d-43c2-978c-63a23314e621',
+  device_code: 'CT-001',
+  is_simulated: false,
+  status: 'active',
+  vehicle: { id: 'veh-1', plate: 'DEMO-CT-001' },
+  last_seen_at: null,
+  connection_state: 'online',
+  last_received_at: recentIso(),
+};
+
+const sim01: LiveDeviceSummary = {
+  id: 'sim-01-uuid',
+  device_code: 'SIM-01',
+  is_simulated: true,
+  status: 'active',
+  vehicle: { id: 'veh-2', plate: '51C-888.01' },
+  last_seen_at: null,
+  connection_state: 'offline',
+  last_received_at: '2026-12-09T07:00:00.000Z',
+};
+
+function createFakeApi(overrides: Partial<DevicesApiClient> = {}): DevicesApiClient {
+  const states: Record<string, LiveDeviceLatestState> = {
+    [ct001.id]: {
+      device_id: ct001.id,
+      temperature_c: 13.5,
+      humidity_pct: null,
+      door_open: null,
+      gps_fix: false,
+      lat: null,
+      lng: null,
+      connection_state: 'online',
+      last_received_at: recentIso(),
+      last_fresh_sample_at: recentIso(6_000),
+      relay_state: 'off',
+      control_mode: null,
+      config_version_no: null,
+      target_min: -22,
+      target_max: -18,
+      manual_expires_at: null,
+      updated_at: recentIso(),
+    },
+    [sim01.id]: {
+      device_id: sim01.id,
+      temperature_c: -19.2,
+      humidity_pct: 60,
+      door_open: false,
+      gps_fix: true,
+      lat: 10.77,
+      lng: 106.7,
+      connection_state: 'offline',
+      last_received_at: '2026-12-09T07:00:00.000Z',
+      last_fresh_sample_at: '2026-12-09T07:00:00.000Z',
+      relay_state: 'on',
+      control_mode: 'auto',
+      config_version_no: 1,
+      manual_expires_at: null,
+      updated_at: '2026-12-09T07:00:00.000Z',
+    },
+  };
+
+  const telemetryByDevice: Record<string, LiveTelemetryResponse> = {
+    [ct001.id]: {
+      from: '2026-12-08T08:23:54.000Z',
+      to: '2026-12-09T08:23:54.000Z',
+      items: [
+        {
+          id: '348',
+          device_id: ct001.id,
+          trip_id: null,
+          temperature_c: 13.5,
+          humidity_pct: null,
+          door_open: null,
+          gps_fix: false,
+          lat: null,
+          lng: null,
+          relay_state: 'off',
+          control_mode: null,
+          out_of_range: true,
+          is_backfill: false,
+          measured_at_device: '2026-12-09T08:23:54.000Z',
+          received_at: '2026-12-09T08:23:54.763Z',
+          sequence_no: 54,
+        },
+        {
+          id: '347',
+          device_id: ct001.id,
+          trip_id: null,
+          temperature_c: 26,
+          humidity_pct: null,
+          door_open: null,
+          gps_fix: false,
+          lat: null,
+          lng: null,
+          relay_state: 'off',
+          control_mode: null,
+          out_of_range: true,
+          is_backfill: false,
+          measured_at_device: '2026-12-09T08:23:44.000Z',
+          received_at: '2026-12-09T08:23:44.763Z',
+          sequence_no: 53,
+        },
+      ],
+    },
+    [sim01.id]: {
+      from: '2026-12-08T07:00:00.000Z',
+      to: '2026-12-09T07:00:00.000Z',
+      items: [
+        {
+          id: '101',
+          device_id: sim01.id,
+          trip_id: null,
+          temperature_c: -19.2,
+          humidity_pct: 60,
+          door_open: false,
+          gps_fix: true,
+          lat: 10.77,
+          lng: 106.7,
+          relay_state: 'on',
+          control_mode: 'auto',
+          out_of_range: false,
+          is_backfill: false,
+          measured_at_device: '2026-12-09T07:00:00.000Z',
+          received_at: '2026-12-09T07:00:01.000Z',
+          sequence_no: 12,
+        },
+      ],
+    },
+  };
+
+  return {
+    hasSession: vi.fn(async () => true),
+    listDevices: vi.fn(async () => [sim01, ct001]),
+    getLatestState: vi.fn(async id => states[id]),
+    getTelemetry: vi.fn(async id => telemetryByDevice[id]),
+    sendRelayCommand: vi.fn(async (deviceId, input) => {
+      if (input.mode === 'manual') {
+        states[deviceId] = {
+          ...states[deviceId],
+          relay_state: input.state,
+          control_mode: 'manual',
+          manual_expires_at: null,
+        };
+      } else {
+        states[deviceId] = {
+          ...states[deviceId],
+          control_mode: 'auto',
+          manual_expires_at: null,
+        };
+      }
+      return {
+        command_id: 'cmd-123',
+        device_id: deviceId,
+        type: input.mode === 'manual' ? ('set_relay_manual' as const) : ('set_relay_auto' as const),
+        state: input.mode === 'manual' ? input.state : null,
+        duration_seconds: null,
+        status: 'queued',
+        issued_at: '2026-12-10T00:00:00.000Z',
+        expires_at: '2026-12-10T00:00:30.000Z',
+      };
+    }),
+    sendTemperatureConfig: vi.fn(async (deviceId, input) => {
+      const nextVer = (states[deviceId].config_version_no ?? 0) + 1;
+      states[deviceId] = {
+        ...states[deviceId],
+        config_version_no: nextVer,
+        target_min: input.target_min,
+        target_max: input.target_max,
+      };
+      return {
+        id: 'cfg-123',
+        command_id: 'cmd-temp-123',
+        device_id: deviceId,
+        config_version_no: nextVer,
+        target_min: input.target_min,
+        target_max: input.target_max,
+        status: 'queued',
+        issued_at: '2026-12-10T00:00:00.000Z',
+        expires_at: '2026-12-10T00:00:30.000Z',
+      };
+    }),
+    getCommandStatus: vi.fn(async commandId => ({
+      command_id: commandId,
+      device_id: ct001.id,
+      trip_id: null,
+      type: 'set_relay_manual',
+      status: 'acked_applied' as const,
+      failure_reason: null,
+      issued_at: '2026-12-10T00:00:00.000Z',
+      expires_at: '2026-12-10T00:00:30.000Z',
+      acks: [],
+    })),
+    ...overrides,
+  };
+}
+
+describe('LiveDevicesPanel', () => {
+  it('defaults to CT-001 real hardware, renders live temperature, chart, and readings table', async () => {
+    const api = createFakeApi();
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+
+    expect(await screen.findByText('Nhiệt độ CT-001')).toBeTruthy();
+    expect(screen.getAllByText('13,5 °C').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Trực tuyến').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('51C-801.01')).toBeTruthy();
+    expect(screen.getByText('#54')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Biểu đồ nhiệt độ trực tiếp/ })).toBeTruthy();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Chọn thiết bị IoT' }), {
+      target: { value: sim01.id },
+    });
+    expect(await screen.findByText('Nhiệt độ SIM-01')).toBeTruthy();
+    expect(screen.getAllByText('-19,2 °C').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows error state and recovers on retry', async () => {
+    let failedOnce = false;
+    const api = createFakeApi({
+      listDevices: vi.fn(async () => {
+        if (!failedOnce) {
+          failedOnce = true;
+          throw new Error('Không kết nối được API');
+        }
+        return [ct001];
+      }),
+    });
+
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Không kết nối được API')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('Nhiệt độ CT-001')).toBeTruthy();
+  });
+
+  it('stays hidden when no live auth session exists', async () => {
+    const api = createFakeApi({ hasSession: vi.fn(async () => false) });
+    const { container } = render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+    await waitFor(() => expect(api.hasSession).toHaveBeenCalledTimes(1));
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('sends manual ON, manual OFF, and Auto commands from Admin panel and refreshes state', async () => {
+    const api = createFakeApi();
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} commandPollIntervalMs={0} />);
+    await screen.findByText('Nhiệt độ CT-001');
+
+    fireEvent.click(screen.getByRole('button', { name: /Bật thủ công \(ON\)/ }));
+    await waitFor(() =>
+      expect(api.sendRelayCommand).toHaveBeenCalledWith(
+        ct001.id,
+        { mode: 'manual', state: 'on' },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(await screen.findByText(/Thiết bị đã bật relay thủ công \(ON\)/)).toBeTruthy();
+    expect(screen.getByText('Thủ công (ưu tiên cao hơn nhiệt độ)')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tắt thủ công \(OFF\)/ }));
+    await waitFor(() =>
+      expect(api.sendRelayCommand).toHaveBeenCalledWith(
+        ct001.id,
+        { mode: 'manual', state: 'off' },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(await screen.findByText(/Thiết bị đã tắt relay thủ công \(OFF\)/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tự động \(Auto\)/ }));
+    await waitFor(() =>
+      expect(api.sendRelayCommand).toHaveBeenCalledWith(
+        ct001.id,
+        { mode: 'auto' },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(await screen.findByText(/Thiết bị đã chuyển về chế độ Tự động theo nhiệt độ/)).toBeTruthy();
+  });
+
+  it('shows clear error alert when command is rejected or timed out', async () => {
+    const api = createFakeApi({
+      getCommandStatus: vi.fn(async commandId => ({
+        command_id: commandId,
+        device_id: ct001.id,
+        trip_id: null,
+        type: 'set_relay_manual',
+        status: 'acked_rejected' as const,
+        failure_reason: null,
+        issued_at: '2026-12-10T00:00:00.000Z',
+        expires_at: '2026-12-10T00:00:30.000Z',
+        acks: [
+          {
+            ack_id: 'ack-1',
+            result: 'rejected' as const,
+            reason: 'min_switch_interval',
+            retry_after_seconds: 18,
+            received_at: '2026-12-10T00:00:01.000Z',
+          },
+        ],
+      })),
+    });
+
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} commandPollIntervalMs={0} />);
+    await screen.findByText('Nhiệt độ CT-001');
+
+    fireEvent.click(screen.getByRole('button', { name: /Bật thủ công \(ON\)/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('18 giây');
+  });
+
+  it('treats stale DB online state as offline with cached-snapshot warning and distinct API/GPS labels', async () => {
+    const staleAt = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const staleDevice: LiveDeviceSummary = {
+      ...ct001,
+      connection_state: 'online',
+      last_received_at: staleAt,
+      updated_at: staleAt,
+    };
+    const api = createFakeApi({
+      listDevices: vi.fn(async () => [staleDevice]),
+      getLatestState: vi.fn(async () => ({
+        device_id: ct001.id,
+        temperature_c: 25,
+        humidity_pct: null,
+        door_open: null,
+        gps_fix: false,
+        lat: null,
+        lng: null,
+        connection_state: 'online' as const,
+        last_received_at: staleAt,
+        last_fresh_sample_at: staleAt,
+        relay_state: 'off' as const,
+        control_mode: 'manual' as const,
+        config_version_no: null,
+        manual_expires_at: null,
+        updated_at: staleAt,
+      })),
+      getTelemetry: vi.fn(async () => ({
+        from: staleAt,
+        to: new Date().toISOString(),
+        items: [],
+      })),
+    });
+
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+
+    expect(await screen.findByText('Nhiệt độ CT-001')).toBeTruthy();
+    expect(screen.getAllByText('Ngoại tuyến').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Trực tuyến')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('dữ liệu lưu gần nhất');
+    expect(screen.getByText(/Lần đo cuối \(đã ngắt\):/)).toBeTruthy();
+    expect(screen.getByText(/Lưu gần nhất/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tạm dừng tự tải lại API/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Giả lập GPS bản đồ \(Demo\)/ })).toBeTruthy();
+  });
+
+  it('validates and sends auto temperature thresholds from Admin IoT panel and refreshes applied range', async () => {
+    const api = createFakeApi();
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} commandPollIntervalMs={0} />);
+    await screen.findByText('Nhiệt độ CT-001');
+
+    expect(screen.getByText(/Ngưỡng hiện tại: -22 °C → -18 °C/)).toBeTruthy();
+
+    const minInput = screen.getByLabelText(/Ngưỡng thấp — Tắt sò lạnh/);
+    const maxInput = screen.getByLabelText(/Ngưỡng cao — Bật sò lạnh/);
+    fireEvent.change(minInput, { target: { value: '24' } });
+    fireEvent.change(maxInput, { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng ngưỡng nhiệt/ }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('ít nhất 2°C');
+    expect(api.sendTemperatureConfig).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Test nhiệt phòng \(22°C → 26°C\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng ngưỡng nhiệt/ }));
+
+    await waitFor(() =>
+      expect(api.sendTemperatureConfig).toHaveBeenCalledWith(
+        ct001.id,
+        { target_min: 22, target_max: 26 },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(await screen.findByText(/Đã áp dụng ngưỡng nhiệt mới \(22 °C → 26 °C, v1\) xuống CT-001\./)).toBeTruthy();
+    expect(screen.getByText(/Ngưỡng hiện tại: 22 °C → 26 °C \(v1\)/)).toBeTruthy();
+  });
+});
+

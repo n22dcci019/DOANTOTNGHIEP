@@ -19,7 +19,7 @@ export class ShipmentsService {
   }
 
   private validateRange(min: number, max: number) {
-    if (!Number.isFinite(min) || !Number.isFinite(max) || min < -25 || max > -15 ||
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < -25 || max > 25 ||
         max - min < 2 || !Number.isInteger(min * 2) || !Number.isInteger(max * 2)) {
       throw new ApiError('VALIDATION_FAILED');
     }

@@ -115,13 +115,13 @@ export async function syncBroker(db: pg.Client, bootstrap = false, directory = r
     const hash = old && await matchesMosquittoHash(password, old) ? old : await hashMosquittoCredential(password);
     entries.push({ username: name, hash });
   }
-  const blocks = devices.map(({ username: code, is_simulated }) => [`user ${code}`,
+  const blocks = devices.map(({ username: code }) => [`user ${code}`,
     ...['telemetry', 'events', 'status', 'command-acks'].map(topic => rule('write', code, topic)),
-    ...(is_simulated ? ['commands', 'sync-acks'] : ['sync-acks']).map(topic => rule('read', code, topic))]);
+    ...['commands', 'sync-acks'].map(topic => rule('read', code, topic))]);
   blocks.push(['user svc-ingest', ...['telemetry', 'events', 'status', 'command-acks'].map(t => rule('read', '+', t)),
     ...codes.map(code => rule('write', code, 'sync-acks'))]);
   blocks.push(['user svc-publisher', rule('read', '+', 'command-acks'),
-    ...devices.filter(d => d.is_simulated).map(d => rule('write', d.username, 'commands'))]);
+    ...codes.map(code => rule('write', code, 'commands'))]);
   const acl = blocks.map(block => block.join('\n')).join('\n\n') + '\n';
   const names = [...acl.matchAll(/^user (.*)$/gm)].map(match => match[1]);
   const allowed = new Set([...codes, ...services]);

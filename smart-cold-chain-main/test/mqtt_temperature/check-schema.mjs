@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { telemetrySchema } from '../../../coldtrack-be/apps/ingest/src/schemas.ts';
 import { samplePayload } from './check-sample.mjs';
+import './check-timestamp.mjs';
 
 const program = fileURLToPath(new URL('../../.pio/host-tests/temperature_test.exe', import.meta.url));
 const rows = execFileSync(program, { encoding: 'utf8' }).trim().split(/\r?\n/).map(line => JSON.parse(line));
