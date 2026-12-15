@@ -3,7 +3,7 @@ import type { NguoiDung, TrangThaiLoHang } from '../mock/types';
 import type { TemperatureConfig } from './adminTypes';
 import { rangeVi } from './adminTypes';
 import { apiRequest, ApiRequestError, updateMyProfileApi } from './apiClient';
-import type { ApiMeResponse } from './apiClient';
+import { readMyProfile } from './profileApi';
 import { CustomerError } from './customerTypes';
 import type { CustomerData, CustomerService, CustomerSettings, CustomerShipment, CustomerTrip, ShipmentForm } from './customerTypes';
 import { validateShipmentForm } from './customerValidation';
@@ -104,7 +104,7 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
     async load(): Promise<CustomerData> {
       const [rows, me, notifRes, threshRes] = await Promise.all([
         apiRequest<ApiShipmentRow[]>('/api/v1/shipments'),
-        apiRequest<ApiMeResponse>('/api/v1/me').catch(() => null),
+        readMyProfile().catch(() => null),
         apiRequest<CustomerSettings['notifications']>('/api/v1/me/notifications').catch(() => null),
         apiRequest<TemperatureConfig>('/api/v1/settings/temperature-thresholds').catch(() => null),
       ]);
@@ -116,6 +116,7 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
         ? {
             ...actor,
             id: me.id,
+            profileVersion: me.version,
             ten: me.full_name?.trim() || actor.ten,
             email: me.email || actor.email,
             soDienThoai: me.phone ?? actor.soDienThoai,
@@ -194,6 +195,7 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
     async saveProfile(profile: NguoiDung): Promise<void> {
       try {
         await updateMyProfileApi({
+          version: profile.profileVersion,
           full_name: profile.ten,
           phone: profile.soDienThoai,
           email: profile.email,

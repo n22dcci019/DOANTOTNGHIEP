@@ -32,11 +32,12 @@ export async function hasRealApiSession(): Promise<boolean> {
   return (await getApiAccessToken()) !== null;
 }
 
-function errorMessageFor(status: number, code?: string): string {
+function errorMessageFor(path: string, status: number, code?: string): string {
   if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
   if (status === 403) return 'Tài khoản hiện tại không có quyền thực hiện thao tác này.';
   if (status === 404) return 'Không tìm thấy dữ liệu yêu cầu.';
   if (code === 'VERSION_CONFLICT') return 'Dữ liệu đã được cập nhật bởi phiên khác. Vui lòng tải lại và thử lại.';
+  if (path === '/api/v1/me' && code === 'CONFLICT') return 'Email này đã được sử dụng cho tài khoản khác.';
   if (status === 409) return 'Dữ liệu bị xung đột hoặc đã được phân công cho chuyến khác.';
   if (status === 422) return 'Trạng thái hoặc điều kiện nghiệp vụ hiện tại không cho phép thao tác này.';
   if (status === 400) return 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.';
@@ -88,7 +89,7 @@ export async function apiRequest<T>(
         ? (raw.error as { code?: string; details?: Record<string, unknown> })
         : undefined;
     throw new ApiRequestError(
-      errorMessageFor(response.status, errObj?.code),
+      errorMessageFor(path, response.status, errObj?.code),
       response.status,
       errObj?.code,
       errObj?.details,
@@ -99,6 +100,7 @@ export async function apiRequest<T>(
 
 export interface ApiMeResponse {
   id: string;
+  version?: number;
   full_name: string | null;
   phone: string | null;
   email: string | null;
@@ -107,32 +109,18 @@ export interface ApiMeResponse {
 }
 
 export async function updateMyProfileApi(input: {
+  version: number | undefined;
   full_name?: string;
   phone?: string;
   email?: string;
 }): Promise<void> {
-  const payload: Record<string, unknown> = {};
+  if (input.version === undefined || !Number.isSafeInteger(input.version) || input.version < 1) {
+    throw new ApiRequestError('Chưa tải được phiên bản hồ sơ. Vui lòng tải lại trang và thử lại.', 0);
+  }
+  const payload: Record<string, unknown> = { version: input.version };
   if (input.full_name !== undefined && input.full_name.trim()) payload.full_name = input.full_name.trim();
   if (input.phone !== undefined && input.phone.trim()) payload.phone = input.phone.replace(/\s/g, '');
   if (input.email !== undefined && input.email.trim()) payload.email = input.email.trim().toLowerCase();
 
-  try {
-    await apiRequest('/api/v1/me', {
-      method: 'PATCH',
-      body: { ...payload, version: 1 },
-    });
-  } catch (error) {
-    if (
-      error instanceof ApiRequestError &&
-      error.code === 'VERSION_CONFLICT' &&
-      typeof error.details?.current_version === 'number'
-    ) {
-      await apiRequest('/api/v1/me', {
-        method: 'PATCH',
-        body: { ...payload, version: error.details.current_version },
-      });
-      return;
-    }
-    throw error;
-  }
+  await apiRequest('/api/v1/me', { method: 'PATCH', body: payload });
 }

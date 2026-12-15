@@ -4,7 +4,7 @@ import { rangeVi } from './adminTypes';
 import type { HistoryTrip, Telemetry, TemperatureConfig } from './adminTypes';
 import { mapAlertSeverityVi, mapAlertTitleVi, type ApiAlertRow, type ApiTripRow } from './adminApiService';
 import { apiRequest, ApiRequestError, updateMyProfileApi } from './apiClient';
-import type { ApiMeResponse } from './apiClient';
+import { readMyProfile } from './profileApi';
 import { devicesApi } from './devicesApi';
 import { DriverError } from './driverTypes';
 import type { DriverData, DriverRuntime, DriverService, DriverSettings, DriverTrip } from './driverTypes';
@@ -34,7 +34,7 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
       const [trips, alertRows, me, notifRes] = await Promise.all([
         apiRequest<ApiTripRow[]>('/api/v1/trips'),
         apiRequest<ApiAlertRow[]>('/api/v1/alerts'),
-        apiRequest<ApiMeResponse>('/api/v1/me').catch(() => null),
+        readMyProfile().catch(() => null),
         apiRequest<DriverSettings['notifications']>('/api/v1/me/notifications').catch(() => null),
       ]);
       if (notifRes) notifications = notifRes;
@@ -163,6 +163,7 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
         ? {
             ...actor,
             id: me.id,
+            profileVersion: me.version,
             ten: me.full_name?.trim() || actor.ten,
             email: me.email || actor.email,
             soDienThoai: me.phone ?? actor.soDienThoai,
@@ -245,6 +246,7 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
     async saveProfile(profile: NguoiDung): Promise<void> {
       try {
         await updateMyProfileApi({
+          version: profile.profileVersion,
           full_name: profile.ten,
           phone: profile.soDienThoai,
           email: profile.email,

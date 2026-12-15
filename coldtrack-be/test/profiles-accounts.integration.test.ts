@@ -97,7 +97,9 @@ describe('profiles and account management (real PostgreSQL and Supabase Auth)', 
     for (const who of ['admin', 'customer']) {
       const response = await fetch(`${base}/me`, { headers: { Authorization: `Bearer ${accounts[who].token}` } });
       expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ id: accounts[who].id, email: accounts[who].email, role_code: who, status: 'active' });
+      expect(await response.json()).toMatchObject({
+        id: accounts[who].id, email: accounts[who].email, role_code: who, status: 'active', version: await version(who),
+      });
     }
   });
   it('b: admin and customer update only their own profile', async () => {

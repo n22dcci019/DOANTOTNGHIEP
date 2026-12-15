@@ -7,6 +7,7 @@ export type VaiTro = 'dieu-phoi' | 'khach-hang' | 'tai-xe';
 
 export interface NguoiDung {
   id: string;
+  profileVersion?: number;
   ten: string;
   email: string;
   vaiTro: VaiTro;

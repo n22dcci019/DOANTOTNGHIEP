@@ -2,7 +2,7 @@ import type { CanhBao, LoHang, MucDoCanhBao, NguoiDung, NhatKyHoatDong, Xe } fro
 import { AdminError, rangeVi, validateThresholds } from './adminTypes';
 import type { AdminData, AdminService, Assignment, Driver, HistoryTrip, Settings, TemperatureConfig } from './adminTypes';
 import { apiRequest, ApiRequestError, updateMyProfileApi } from './apiClient';
-import type { ApiMeResponse } from './apiClient';
+import { readMyProfile } from './profileApi';
 import type { ApiShipmentRow } from './customerApiService';
 import { mapShipmentStatusVi } from './customerApiService';
 import type { LiveDeviceSummary } from './devicesApi';
@@ -130,7 +130,7 @@ export function createAdminApiService(): AdminService {
         apiRequest<LiveDeviceSummary[]>('/api/v1/devices', { signal }),
         apiRequest<ApiDriverRow[]>('/api/v1/drivers', { signal }),
         apiRequest<ApiAuditLogsResponse>('/api/v1/audit-logs?limit=50', { signal }),
-        apiRequest<ApiMeResponse>('/api/v1/me', { signal }).catch(() => null),
+        readMyProfile(signal).catch(() => null),
         apiRequest<Settings['notifications']>('/api/v1/me/notifications', { signal }).catch(() => null),
         apiRequest<TemperatureConfig>('/api/v1/settings/temperature-thresholds', { signal }).catch(() => null),
       ]);
@@ -319,6 +319,7 @@ export function createAdminApiService(): AdminService {
 
       const profile: NguoiDung = {
         id: me?.id ?? '',
+        profileVersion: me?.version,
         ten: me?.full_name?.trim() || 'Điều phối viên',
         email: me?.email ?? '',
         soDienThoai: me?.phone ?? undefined,
@@ -441,6 +442,7 @@ export function createAdminApiService(): AdminService {
     async saveProfile(profile: NguoiDung): Promise<void> {
       try {
         await updateMyProfileApi({
+          version: profile.profileVersion,
           full_name: profile.ten,
           phone: profile.soDienThoai,
           email: profile.email,

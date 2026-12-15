@@ -43,7 +43,7 @@ export class AccountsService {
       const account = await tx.selectFrom('profiles as p')
         .innerJoin('account_access as a', 'a.user_id', 'p.id')
         .innerJoin('roles as r', 'r.id', 'a.role_id')
-        .select(['p.id', 'p.full_name', 'p.phone', 'p.email', 'r.code as role_code', 'a.status'])
+        .select(['p.id', 'p.full_name', 'p.phone', 'p.email', 'p.version', 'r.code as role_code', 'a.status'])
         .where('p.id', '=', userId).executeTakeFirst();
       if (account?.status === 'pending') throw new ApiError('ACCOUNT_PENDING');
       if (!account || account.status !== 'active') throw new ApiError('ACCOUNT_INACTIVE');

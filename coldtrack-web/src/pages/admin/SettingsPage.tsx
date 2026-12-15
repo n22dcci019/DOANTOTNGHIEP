@@ -8,10 +8,35 @@ import { dateVi, rangeVi, validateThresholds } from '../../services/adminTypes';
 import type { AdminData, Settings, TemperatureConfig } from '../../services/adminTypes';
 import { validateEmail } from '../../auth/validation';
 function ProfileForm({ settings }: { settings: Settings }) {
-  const { service, refresh } = useAdmin(); const [profile, setProfile] = useState(settings.profile); const [loading, setLoading] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(false); const [errors, setErrors] = useState<Record<string, string>>({});
-  const fieldChange = (key: 'ten' | 'email' | 'soDienThoai' | 'donVi', value: string) => { setProfile({ ...profile, [key]: value }); setErrors({ ...errors, [key]: '' }); setSaved(false); };
-  const submit = async (event: FormEvent) => { event.preventDefault(); const next = { ten: profile.ten.trim() ? '' : 'Vui lòng nhập họ và tên.', email: validateEmail(profile.email), soDienThoai: /^(\+84|0)\d{9}$/.test((profile.soDienThoai ?? '').replace(/\s/g, '')) ? '' : 'Vui lòng nhập số điện thoại hợp lệ.' }; setErrors(next); if (Object.values(next).some(Boolean) || loading) return; setLoading(true); setError(undefined); try { await service.saveProfile(profile); await refresh(); setSaved(true); } catch (failure) { setError(failure); } finally { setLoading(false); } };
-  return <Panel title="Thông tin tài khoản"><form className="admin-form" noValidate onSubmit={submit}><ErrorNotice error={error} /><Message success>{saved && 'Thông tin tài khoản đã được cập nhật thành công!'}</Message><div className="admin-form-grid"><AuthField id="settings-name" label="Họ và tên" value={profile.ten} error={errors.ten} onChange={event => fieldChange('ten', event.target.value)} disabled={loading} /><AuthField id="settings-role" label="Vai trò" readOnly value="Quản trị viên Hub" /><AuthField id="settings-email" label="Email" type="email" value={profile.email} error={errors.email} onChange={event => fieldChange('email', event.target.value)} disabled={loading} /><AuthField id="settings-phone" label="Số điện thoại" type="tel" value={profile.soDienThoai ?? ''} error={errors.soDienThoai} onChange={event => fieldChange('soDienThoai', event.target.value)} disabled={loading} /></div><AuthField id="settings-company" label="Công ty" value={profile.donVi ?? ''} onChange={event => fieldChange('donVi', event.target.value)} disabled={loading} /><div className="admin-form-footer"><button type="button" className="admin-secondary" disabled={loading} onClick={() => { setProfile(settings.profile); setErrors({}); setError(undefined); setSaved(false); }}>Hủy</button><SaveButton loading={loading} /></div></form></Panel>;
+  const { service, refresh } = useAdmin();
+  const [draft, setDraft] = useState<typeof settings.profile | null>(null);
+  const profile = draft ?? settings.profile;
+  const [loading, setLoading] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(false); const [errors, setErrors] = useState<Record<string, string>>({});
+  const fieldChange = (key: 'ten' | 'email' | 'soDienThoai' | 'donVi', value: string) => { setDraft({ ...profile, [key]: value }); setErrors({ ...errors, [key]: '' }); setSaved(false); };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const next = {
+      ten: profile.ten.trim() ? '' : 'Vui lòng nhập họ và tên.',
+      email: validateEmail(profile.email),
+      soDienThoai: /^(\+84|0)\d{9}$/.test((profile.soDienThoai ?? '').replace(/\s/g, '')) ? '' : 'Vui lòng nhập số điện thoại hợp lệ.',
+    };
+    setErrors(next);
+    if (Object.values(next).some(Boolean) || loading) return;
+    setLoading(true);
+    setError(undefined);
+    setSaved(false);
+    try {
+      await service.saveProfile(profile);
+      await refresh();
+      setDraft(null);
+      setSaved(true);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return <Panel title="Thông tin tài khoản"><form className="admin-form" noValidate onSubmit={submit}><ErrorNotice error={error} /><Message success>{saved && 'Thông tin tài khoản đã được cập nhật thành công!'}</Message><div className="admin-form-grid"><AuthField id="settings-name" label="Họ và tên" value={profile.ten} error={errors.ten} onChange={event => fieldChange('ten', event.target.value)} disabled={loading} /><AuthField id="settings-role" label="Vai trò" readOnly value="Quản trị viên Hub" /><AuthField id="settings-email" label="Email" type="email" value={profile.email} error={errors.email} onChange={event => fieldChange('email', event.target.value)} disabled={loading} /><AuthField id="settings-phone" label="Số điện thoại" type="tel" value={profile.soDienThoai ?? ''} error={errors.soDienThoai} onChange={event => fieldChange('soDienThoai', event.target.value)} disabled={loading} /></div><AuthField id="settings-company" label="Công ty" value={profile.donVi ?? ''} onChange={event => fieldChange('donVi', event.target.value)} disabled={loading} /><div className="admin-form-footer"><button type="button" className="admin-secondary" disabled={loading} onClick={() => { setDraft(null); setErrors({}); setError(undefined); setSaved(false); }}>Hủy</button><SaveButton loading={loading} /></div></form></Panel>;
 }
 function NotificationForm({ settings }: { settings: Settings }) {
   const { service, refresh } = useAdmin(); const [notifications, setNotifications] = useState(settings.notifications); const [loading, setLoading] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(false);
