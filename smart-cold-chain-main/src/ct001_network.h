@@ -92,6 +92,7 @@ class Controller {
   }
 
   void makeAck(const String &id, const char *result, const char *reason) {
+    Serial.printf("[NETWORK] result=%s reason=%s\n", result, reason ? reason : "none");
     JsonDocument d;
     char newId[37];
     uuid(newId);
@@ -172,8 +173,18 @@ class Controller {
         !Ct001Voice::validId(id) || strlen(issued) != 24 ||
         !Ct001Relay::parseIsoUtcSec(issued, start) ||
         !Ct001Relay::parseIsoUtcSec(cmd["expires_at"] | "", end) ||
-        end - start != (mutation ? 120 : 30) || start > now + 2 || end <= now ||
-        !decrypt(cmd, params)) return true;
+        end - start != (mutation ? 120 : 30)) {
+      Serial.println("[NETWORK] invalid command header");
+      return true;
+    }
+    if (start > now + 2 || end <= now) {
+      Serial.println("[NETWORK] command outside validity window");
+      return true;
+    }
+    if (!decrypt(cmd, params)) {
+      Serial.println("[NETWORK] command authentication or decoding failed");
+      return true;
+    }
     if (pendingId == id) { retryAt = 0; return true; }
     if (action != Action::idle) return true;
     if (mutation && strcmp(issued, saved.issued) <= 0) {
@@ -204,6 +215,7 @@ class Controller {
       makeAck(id, "failed", "storage_failed");
       return true;
     }
+    Serial.printf("[NETWORK] accepted %s\n", type);
     action = next;
     return true;
   }
