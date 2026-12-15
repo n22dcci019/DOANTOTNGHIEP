@@ -116,8 +116,8 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
       setError('Tên Wi-Fi phải có từ 1 đến 32 byte và không chứa ký tự điều khiển.');
       return;
     }
-    if (byteLength(password) < 8 || byteLength(password) > 63) {
-      setError('Mật khẩu Wi-Fi phải có từ 8 đến 63 byte.');
+    if (password !== '' && (byteLength(password) < 8 || byteLength(password) > 63)) {
+      setError('Mật khẩu Wi-Fi phải để trống (mạng mở) hoặc có từ 8 đến 63 byte.');
       return;
     }
     void send({ type: 'set_wifi', ssid, password });
@@ -173,7 +173,7 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
               </button>
             </div>
             {results && (results.length ? <div className="ct-net-list" aria-label="Mạng tìm thấy">
-              {results.map(ap => <button type="button" key={ap.ssid} disabled={!ap.secured || sending}
+              {results.map(ap => <button type="button" key={ap.ssid} disabled={sending}
                 aria-pressed={ssid === ap.ssid} onClick={() => { setSsid(ap.ssid); setPassword(''); setError(''); }}>
                 <span>{ap.ssid}</span><small>{ap.secured ? ap.rssi + ' dBm' : 'Mạng mở'}</small>
               </button>)}
@@ -185,7 +185,8 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
             <div className="ct-net-password">
               <label>Mật khẩu Wi-Fi
                 <input type={visible ? 'text' : 'password'} autoComplete="new-password" disabled={sending}
-                  value={password} onChange={e => { setPassword(e.target.value); setError(''); }} required />
+                  placeholder="Để trống nếu Wi-Fi không có mật khẩu"
+                  value={password} onChange={e => { setPassword(e.target.value); setError(''); }} />
               </label>
               <button type="button" aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 onClick={() => setVisible(v => !v)}>{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button>

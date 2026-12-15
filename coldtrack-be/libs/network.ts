@@ -13,7 +13,7 @@ export const networkRequest = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('set_wifi'), ssid,
     password: z.string().refine(value => !value.includes('\0') &&
-      Buffer.byteLength(value) >= 8 && Buffer.byteLength(value) <= 63),
+      (value === '' || (Buffer.byteLength(value) >= 8 && Buffer.byteLength(value) <= 63))),
   }),
 ]);
 

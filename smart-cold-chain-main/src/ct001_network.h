@@ -139,7 +139,7 @@ class Controller {
         cryptBox(false, recordKey, box, reinterpret_cast<uint8_t *>(&recovered), sizeof(recovered)) &&
         recovered.count <= MAX_PROFILES) {
       saved = recovered;
-    } else if (validSsid(WIFI_SSID) && strlen(WIFI_PASS) >= 8 && strlen(WIFI_PASS) <= 63 &&
+    } else if (validSsid(WIFI_SSID) && (strlen(WIFI_PASS) == 0 || (strlen(WIFI_PASS) >= 8 && strlen(WIFI_PASS) <= 63)) &&
                strcmp(WIFI_SSID, "YOUR_WIFI_NAME")) {
       Profile factory;
       strlcpy(factory.ssid, WIFI_SSID, sizeof(factory.ssid));
@@ -187,7 +187,7 @@ class Controller {
     if (next == Action::wifi) {
       const char *ssid = params["ssid"] | "";
       const char *pass = params["password"] | "";
-      if (!validSsid(ssid) || strlen(pass) < 8 || strlen(pass) > 63) {
+      if (!validSsid(ssid) || (strlen(pass) > 0 && strlen(pass) < 8) || strlen(pass) > 63) {
         makeAck(id, "rejected", "invalid_wifi");
         return true;
       }
@@ -211,7 +211,7 @@ class Controller {
   bool localTrial(const String &ssid, const String &pass) {
     if (!writable || action != Action::idle || !validSsid(ssid.c_str()) ||
         ssid.length() != strlen(ssid.c_str()) || pass.length() != strlen(pass.c_str()) ||
-        pass.length() < 8 || pass.length() > 63) return false;
+        (pass.length() > 0 && pass.length() < 8) || pass.length() > 63) return false;
     strlcpy(candidate.ssid, ssid.c_str(), sizeof(candidate.ssid));
     strlcpy(candidate.password, pass.c_str(), sizeof(candidate.password));
     local = true;
