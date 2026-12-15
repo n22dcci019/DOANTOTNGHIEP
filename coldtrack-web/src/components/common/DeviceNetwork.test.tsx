@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { App } from '../../App';
 import { demoSession } from '../../auth/demoSession.fixture';
 import { MOCK_USERS } from '../../mock/data';
@@ -73,6 +74,35 @@ describe('DeviceNetwork', () => {
     fireEvent.change(screen.getByLabelText('Thiết bị'), { target: { value: 'ct2' } });
     await waitFor(() => expect((screen.getByLabelText('Mật khẩu Wi-Fi') as HTMLInputElement).value).toBe(''));
     expect(screen.queryByText('Kho mới')).toBeNull();
+  });
+
+  it('lets an admin type Wi-Fi details while the server key is missing and waits for explicit submission', async () => {
+    const user = userEvent.setup();
+    const read = vi.spyOn(networkApi, 'read').mockResolvedValueOnce({ ...state, configured: false });
+    const command = { command_id: 'new-wifi', type: 'set_wifi', status: 'queued',
+      expires_at: new Date(Date.now() + 120000).toISOString() } as const;
+    const send = vi.spyOn(networkApi, 'send').mockResolvedValue(command);
+    render(<DeviceNetwork device={device} initiallyOpen />);
+    const ssid = await screen.findByLabelText<HTMLInputElement>('Tên Wi-Fi (SSID)');
+    const password = screen.getByLabelText<HTMLInputElement>('Mật khẩu Wi-Fi');
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Kiểm tra và kết nối' });
+    await user.type(ssid, 'Kho mới');
+    await user.type(password, 'test-only{Enter}');
+    expect(ssid.value).toBe('Kho mới');
+    expect(password.value).toBe('test-only');
+    expect(screen.getByText(/khóa cấu hình mạng.*CT-001/)).toBeTruthy();
+    expect(submit.disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Quét gần thiết bị' }).disabled).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+
+    read.mockResolvedValueOnce(state).mockResolvedValue({ ...state, command });
+    await user.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    expect(send).not.toHaveBeenCalled();
+    await user.click(submit);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(device.id, { type: 'set_wifi', ssid: 'Kho mới', password: 'test-only' });
+    expect(password.value).toBe('');
   });
 
   it('disables changes while offline and never presents queued as confirmed', async () => {

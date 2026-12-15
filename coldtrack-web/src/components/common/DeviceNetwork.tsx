@@ -54,8 +54,7 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
   const [scanId, setScanId] = useState('');
   const report = state?.report;
   const command = state?.command;
-  const busy = sending || pending(command);
-  const disabled = busy || !state?.configured || !state.online || !!loadError;
+  const commandsDisabled = sending || pending(command) || !state?.configured || !state.online || !!loadError;
   const mode = draft ?? report?.mode ?? 'AUTO';
   const results = scanId && scanId === report?.scan_id ? report.nearby : null;
 
@@ -89,7 +88,7 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
   }, [device.id, sending, revision, scanId]);
 
   async function send(input: NetworkRequest) {
-    if (disabled) return;
+    if (commandsDisabled) return;
     setSending(true);
     setError('');
     try {
@@ -112,6 +111,7 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
 
   function connect(event: FormEvent) {
     event.preventDefault();
+    if (commandsDisabled) return;
     if (!ssid.trim() || byteLength(ssid) > 32 || /[\u0000-\u001f\u007f]/.test(ssid)) {
       setError('Tên Wi-Fi phải có từ 1 đến 32 byte và không chứa ký tự điều khiển.');
       return;
@@ -137,20 +137,30 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
               {state.received_at && ' · ' + new Date(state.received_at).toLocaleString('vi-VN')}
             </div>
           </div>
-          <button type="button" disabled={disabled} onClick={() => void send({ type: 'get_network_status' })}>
-            <RefreshCw size={16} /> Cập nhật
-          </button>
+          {state.configured ? (
+            <button type="button" disabled={commandsDisabled} onClick={() => void send({ type: 'get_network_status' })}>
+              <RefreshCw size={16} /> Cập nhật
+            </button>
+          ) : (
+            <button type="button" onClick={() => setRevision(value => value + 1)}>
+              <RefreshCw size={16} /> Kiểm tra lại
+            </button>
+          )}
         </div>
-        {!state.configured && <p>Thiết bị chưa được kích hoạt hoặc chưa có khóa cấu hình mạng.</p>}
+        {!state.configured && <p role="status">
+          {device.status === 'active' && !device.is_simulated
+            ? `Máy chủ chưa nạp được khóa cấu hình mạng cho ${device.device_code}. Bạn có thể nhập trước Wi-Fi mới và gửi sau khi máy chủ có khóa.`
+            : 'Cần chọn thiết bị thật đã kích hoạt để gửi lệnh.'}
+        </p>}
         {!state.online && <p>Đang hiển thị dữ liệu gần nhất. Cần kết nối Wi-Fi hoặc 4G để nhận lệnh.</p>}
         <div className="ct-net-grid">
           <div className="ct-net-stack">
             <label>Chế độ kết nối
-              <select disabled={disabled} value={mode} onChange={e => setDraft(e.target.value as NetworkMode)}>
+              <select disabled={commandsDisabled} value={mode} onChange={e => setDraft(e.target.value as NetworkMode)}>
                 {Object.entries(modes).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
               </select>
             </label>
-            <button type="button" disabled={disabled || mode === report?.mode}
+            <button type="button" disabled={commandsDisabled || mode === report?.mode}
               onClick={() => void send({ type: 'set_network_mode', mode })}>Áp dụng chế độ</button>
             <strong>Wi-Fi đã lưu · {report?.saved.length ?? 0}/5</strong>
             {report?.saved.length ? <ol>{report.saved.map(item => <li key={item}>{item}</li>)}</ol> : <span>Chưa có mạng đã lưu</span>}
@@ -158,30 +168,30 @@ function NetworkControls({ device }: { device: LiveDeviceSummary }) {
           </div>
           <form className="ct-net-stack" onSubmit={connect}>
             <div className="ct-net-row"><strong>Wi-Fi mới</strong>
-              <button type="button" disabled={disabled} onClick={() => void send({ type: 'scan_wifi' })}>
+              <button type="button" disabled={commandsDisabled} onClick={() => void send({ type: 'scan_wifi' })}>
                 <Radio size={17}/> Quét gần thiết bị
               </button>
             </div>
             {results && (results.length ? <div className="ct-net-list" aria-label="Mạng tìm thấy">
-              {results.map(ap => <button type="button" key={ap.ssid} disabled={!ap.secured || disabled}
+              {results.map(ap => <button type="button" key={ap.ssid} disabled={!ap.secured || sending}
                 aria-pressed={ssid === ap.ssid} onClick={() => { setSsid(ap.ssid); setPassword(''); setError(''); }}>
                 <span>{ap.ssid}</span><small>{ap.secured ? ap.rssi + ' dBm' : 'Mạng mở'}</small>
               </button>)}
             </div> : <span>Không tìm thấy mạng Wi-Fi.</span>)}
             <label>Tên Wi-Fi (SSID)
-              <input autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={disabled} value={ssid}
+              <input autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={sending} value={ssid}
                 onChange={e => { setSsid(e.target.value); setPassword(''); setError(''); }} required />
             </label>
             <div className="ct-net-password">
               <label>Mật khẩu Wi-Fi
-                <input type={visible ? 'text' : 'password'} autoComplete="new-password" disabled={disabled}
+                <input type={visible ? 'text' : 'password'} autoComplete="new-password" disabled={sending}
                   value={password} onChange={e => { setPassword(e.target.value); setError(''); }} required />
               </label>
               <button type="button" aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 onClick={() => setVisible(v => !v)}>{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
             </div>
             {report?.mode === '4G_ONLY' && <div className="ct-net-note">Kết nối Wi-Fi thành công sẽ bật AUTO.</div>}
-            <button className="ct-net-primary" type="submit" disabled={disabled}>Kiểm tra và kết nối</button>
+            <button className="ct-net-primary" type="submit" disabled={commandsDisabled}>Kiểm tra và kết nối</button>
           </form>
         </div>
         {error ? <div role="alert">{error}</div> : <div role="status" aria-live="polite"
