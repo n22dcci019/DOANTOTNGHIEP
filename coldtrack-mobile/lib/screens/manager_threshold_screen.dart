@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/temperature_rules.dart';
 import '../models/coldtrack_models.dart';
 import '../services/api_service.dart';
+import '../services/voice_service.dart';
 import '../widgets/thermal_bar.dart';
+import '../widgets/voice_assistant_panel.dart';
 
 class ManagerThresholdScreen extends StatefulWidget {
   const ManagerThresholdScreen({
@@ -11,12 +13,14 @@ class ManagerThresholdScreen extends StatefulWidget {
     required this.api,
     required this.trip,
     required this.issuerName,
+    this.voice,
     this.initialHistory,
   });
 
   final ApiService api;
   final ManagedTripItem trip;
   final String issuerName;
+  final VoiceService? voice;
   final List<TemperatureConfigVersion>? initialHistory;
 
   @override
@@ -42,8 +46,8 @@ class _ManagerThresholdScreenState extends State<ManagerThresholdScreen> {
   @override
   void initState() {
     super.initState();
-    _targetMin = widget.trip.targetMin.clamp(-25.0, 23.0);
-    _targetMax = widget.trip.targetMax.clamp(-23.0, 25.0);
+    _targetMin = widget.trip.targetMin.clamp(-25.0, 24.0);
+    _targetMax = widget.trip.targetMax.clamp(-23.0, 26.0);
     if (_targetMax - _targetMin < 2.0) {
       _targetMin = -20.0;
       _targetMax = -18.0;
@@ -107,7 +111,7 @@ class _ManagerThresholdScreenState extends State<ManagerThresholdScreen> {
 
   void _stepMax(double delta) {
     final next = ((_targetMax + delta) * 2).round() / 2;
-    if (next <= 25.0 && next >= _targetMin + 2.0) {
+    if (next <= 26.0 && next >= _targetMin + 2.0) {
       setState(() => _targetMax = next);
     }
   }
@@ -362,6 +366,29 @@ class _ManagerThresholdScreenState extends State<ManagerThresholdScreen> {
     );
   }
 
+  Future<void> _askTemperature(VoiceService voice) async {
+    final range = await showModalBottomSheet<TemperatureRecommendation>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(12, 12, 12, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: VoiceAssistantPanel(
+          api: widget.api,
+          voice: voice,
+          scopeLabel: 'Nhiệt độ theo loại hàng',
+          suggestions: ['Gợi ý nhiệt độ cho ${widget.trip.productType}'],
+          onUseTemperature: (value) => Navigator.pop(ctx, value),
+        ),
+      ),
+    );
+    if (!mounted || range == null || _submitting) return;
+    setState(() {
+      _targetMin = range.min;
+      _targetMax = range.max;
+    });
+  }
+
   Widget _buildEditorCard(String? validationError) {
     final nextVer = _nextVersionNo;
     return Card(
@@ -382,15 +409,37 @@ class _ManagerThresholdScreenState extends State<ManagerThresholdScreen> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Giới hạn hệ thống: -25,0°C đến +25,0°C • Bước 0,5°C • Độ rộng ≥ 2,0°C',
+              'Từ -25°C đến 26°C • Bước 0,5°C • Độ rộng tối thiểu 2°C',
               style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 12),
+            if (widget.voice != null)
+              OutlinedButton.icon(
+                onPressed: _submitting ? null : () => _askTemperature(widget.voice!),
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('Hỏi AI về nhiệt độ'),
+              ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final preset in temperaturePresets)
+                  ChoiceChip(
+                    label: Text('${preset.name} (${preset.min.toInt()}°C → ${preset.max.toInt()}°C)'),
+                    selected: _targetMin == preset.min && _targetMax == preset.max,
+                    onSelected: _submitting ? null : (_) {
+                      setState(() {
+                        _targetMin = preset.min;
+                        _targetMax = preset.max;
+                      });
+                    },
+                  ),
+              ],
+            ),
             RangeSlider(
               values: RangeValues(_targetMin, _targetMax),
               min: -25.0,
-              max: 25.0,
-              divisions: 100,
+              max: 26.0,
+              divisions: 102,
               activeColor: const Color(0xFF0284C7),
               labels: RangeLabels(formatTempVi(_targetMin), formatTempVi(_targetMax)),
               onChanged: (values) {

@@ -5,9 +5,17 @@ import { Drawer } from '../../components/common/Drawer';
 import { temperatureVi, rangeVi, numberVi, dateVi } from '../../services/adminTypes';
 import { trangThaiNhietDo } from '../../rules/nhietDo';
 import type { CustomerData, CustomerShipment } from '../../services/customerTypes';
+import { SavedShipmentRoute } from './ShipmentRoutePreview';
 import { CustomerGate } from './CustomerGate';
 export function ShipmentStatus({ shipment }: { shipment: CustomerShipment }) {
-  return <div className="admin-stack"><Status label={shipment.trangThai} /><KeyValues items={[[ 'Loại hàng', shipment.tenHang ], [ 'Khối lượng', `${numberVi(shipment.khoiLuongKg, 2)} kg` ], [ 'Điểm lấy hàng', shipment.diemLay ], [ 'Điểm giao hàng', shipment.diemGiao ], [ 'Khởi hành dự kiến', dateVi(shipment.thoiGianKhoiHanh) ], [ 'Giờ dự kiến đến', shipment.thoiGianDuKienGiao ? dateVi(shipment.thoiGianDuKienGiao) : 'Chờ điều phối xác nhận' ], [ 'Dải nhiệt yêu cầu', rangeVi(shipment.daiNhietMin, shipment.daiNhietMax) ], [ 'Nhiệt độ hiện tại', temperatureVi(shipment.nhietDoHienTai ?? shipment.nhietDoKetThuc) ], [ 'Quy cách đóng gói', shipment.quyCachDongGoi ?? '—' ]]} />{shipment.nhietDoHienTai != null && <Status label={trangThaiNhietDo(shipment.nhietDoHienTai, shipment.daiNhietMin, shipment.daiNhietMax)} />}<p className="admin-muted">{shipment.trangThai === 'Chờ điều phối duyệt' ? 'Yêu cầu đã được chuyển đến Điều phối để duyệt và phân công phương tiện.' : 'Trạng thái được cập nhật từ dữ liệu giám sát của lô hàng.'}</p>{shipment.ghiChu && <div><strong>Ghi chú vận chuyển</strong><p className="admin-muted">{shipment.ghiChu}</p></div>}{shipment.lyDoTuChoi && <Message>Lý do từ chối: {shipment.lyDoTuChoi}</Message>}</div>;
+  return <div className="admin-stack"><Status label={shipment.trangThai} /><KeyValues items={[[ 'Loại hàng', shipment.tenHang ], [ 'Khối lượng', `${numberVi(shipment.khoiLuongKg, 2)} kg` ], [ 'Điểm lấy hàng', shipment.diemLay ], [ 'Điểm giao hàng', shipment.diemGiao ], [ 'Khởi hành dự kiến', dateVi(shipment.thoiGianKhoiHanh) ], [ 'Giờ dự kiến đến', shipment.thoiGianDuKienGiao ? dateVi(shipment.thoiGianDuKienGiao) : 'Chờ điều phối xác nhận' ], [ 'Dải nhiệt yêu cầu', rangeVi(shipment.daiNhietMin, shipment.daiNhietMax) ], [ 'Nhiệt độ hiện tại', temperatureVi(shipment.nhietDoHienTai ?? shipment.nhietDoKetThuc) ], [ 'Quy cách đóng gói', shipment.quyCachDongGoi ?? '—' ]]} />
+    {shipment.pins?.pickup && shipment.pins.delivery && (
+      <section aria-label="Hành trình dự kiến">
+        <h3>Đường ô tô dự kiến</h3>
+        <SavedShipmentRoute pins={shipment.pins} origin={shipment.diemLay} destination={shipment.diemGiao} />
+      </section>
+    )}
+    {shipment.nhietDoHienTai != null && <Status label={trangThaiNhietDo(shipment.nhietDoHienTai, shipment.daiNhietMin, shipment.daiNhietMax)} />}<p className="admin-muted">{shipment.trangThai === 'Chờ điều phối duyệt' ? 'Yêu cầu đã được chuyển đến Điều phối để duyệt và phân công phương tiện.' : 'Trạng thái được cập nhật từ dữ liệu giám sát của lô hàng.'}</p>{shipment.ghiChu && <div><strong>Ghi chú vận chuyển</strong><p className="admin-muted">{shipment.ghiChu}</p></div>}{shipment.lyDoTuChoi && <Message>Lý do từ chối: {shipment.lyDoTuChoi}</Message>}</div>;
 }
 function ShipmentList({ data }: { data: CustomerData }) {
   const [params, setParams] = useSearchParams(); const location = useLocation(); const navigate = useNavigate();

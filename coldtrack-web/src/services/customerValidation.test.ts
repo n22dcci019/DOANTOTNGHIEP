@@ -9,6 +9,17 @@ export const validCustomerForm = (): ShipmentForm => ({ pickup: 'hcm', delivery:
 describe('B3 shipment validation', () => {
   it('requires all core fields', () => expect(Object.keys(validateShipmentForm(emptyShipmentForm(), config, source.now))).toEqual(['pickup', 'delivery', 'product', 'weight', 'packaging', 'target', 'tolerance', 'date', 'time']));
   it('accepts valid shipment', () => expect(validateShipmentForm(validCustomerForm(), config, source.now)).toEqual({}));
+  it('accepts custom addresses but keeps duplicate and note format validation', () => {
+    const form = { ...validCustomerForm(), pickup: '  Chợ Bến Thành ', delivery: 'Bến xe Miền Đông' };
+    expect(validateShipmentForm(form, config, source.now)).toEqual({});
+    for (const delivery of ['   ', 'chợ  bến THÀNH', 'A -> B', 'B | Khối lượng: 1 kg', 'x'.repeat(401)]) {
+      expect(validateShipmentForm({ ...form, delivery }, config, source.now).delivery).toBeTruthy();
+    }
+    expect(validateShipmentForm({ ...form, pickup: 'hcm', delivery: config.locations[0].label }, config, source.now).delivery).toBeTruthy();
+    const point = { lat: 10.77253, lng: 106.698037 };
+    const pins = { pickup: point, delivery: point };
+    expect(validateShipmentForm({ ...form, pins }, config, source.now).delivery).toBeTruthy();
+  });
   it.each(['0', '-1', '', 'NaN', 'Infinity'])('rejects non-positive/non-finite tolerance %s', tolerance => expect(validateShipmentForm({ ...validCustomerForm(), tolerance }, config, source.now).tolerance).toBeTruthy());
   it.each(['0', '-2', '', '5001', 'Infinity'])('rejects weight %s', weight => expect(validateShipmentForm({ ...validCustomerForm(), weight }, config, source.now).weight).toBeTruthy());
   it.each(['-26', '26', '', 'NaN'])('rejects out-of-range target %s', target => expect(validateShipmentForm({ ...validCustomerForm(), target }, config, source.now).target).toBeTruthy());

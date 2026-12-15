@@ -2,6 +2,7 @@ import type { NguoiDung, VaiTro } from '../mock/types';
 import { AUTH_MOCK } from '../mock/auth';
 import { validateEmail, validatePassword } from './validation';
 import { getSupabaseClient } from './supabase';
+import { getApiBaseUrl } from '../services/apiClient';
 
 export interface RegisterInput { name: string; email: string; phone: string; password: string }
 export interface ResetRequest { expiresInMinutes: number; previewUrl?: string }
@@ -66,6 +67,7 @@ export function createMockAuthService(options = { demo: false, delayMs: AUTH_MOC
 }
 interface MeProfile {
   id: string;
+  version?: number;
   full_name: string | null;
   email: string | null;
   phone: string | null;
@@ -87,7 +89,7 @@ export function isMobileAppClient(): boolean {
 }
 
 export async function loadSessionUser(accessToken: string): Promise<NguoiDung> {
-  const apiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+  const apiUrl = getApiBaseUrl();
   if (!apiUrl) throw new AuthError('Chưa cấu hình VITE_API_URL.');
   let response: Response;
   try {
@@ -112,7 +114,7 @@ export async function loadSessionUser(accessToken: string): Promise<NguoiDung> {
   if (!response.ok) throw new AuthError('Không thể tải hồ sơ tài khoản. Vui lòng thử lại.');
   const data: unknown = await response.json().catch(() => null);
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new AuthError('Hồ sơ tài khoản không hợp lệ.', undefined, true);
+    throw new AuthError('Máy chủ trả về hồ sơ không hợp lệ. Vui lòng kiểm tra kết nối tới API.');
   }
   const profile = data as Partial<MeProfile>;
   if (profile.status !== 'active') {
@@ -128,6 +130,7 @@ export async function loadSessionUser(accessToken: string): Promise<NguoiDung> {
   const email = typeof profile.email === 'string' ? profile.email : '';
   return {
     id: profile.id,
+    profileVersion: profile.version,
     ten: typeof profile.full_name === 'string' && profile.full_name.trim() ? profile.full_name : email || 'Người dùng',
     email,
     soDienThoai: typeof profile.phone === 'string' ? profile.phone : undefined,
@@ -164,6 +167,7 @@ export async function signOut(): Promise<void> {
 
 export const authService: AuthService = {
   async requestReset(email) {
+    if (isDemoAuth()) return mockDemoAuth.requestReset(email);
     const normalized = normalize(email);
     const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/reset` : undefined;
     const { error } = await getSupabaseClient().auth.resetPasswordForEmail(normalized, redirectTo ? { redirectTo } : undefined);
@@ -174,6 +178,7 @@ export const authService: AuthService = {
     return { expiresInMinutes: 60 };
   },
   async inspectToken(_token) {
+    if (isDemoAuth()) return mockDemoAuth.inspectToken(_token);
     const { data, error } = await getSupabaseClient().auth.getSession();
     const email = data.session?.user?.email;
     if (error || !email) {
@@ -182,6 +187,7 @@ export const authService: AuthService = {
     return { email };
   },
   async resetPassword(_token, password) {
+    if (isDemoAuth()) return mockDemoAuth.resetPassword(_token, password);
     const validation = validatePassword(password);
     if (validation) throw new AuthError(validation, 'password');
     const { error } = await getSupabaseClient().auth.updateUser({ password });
@@ -193,6 +199,7 @@ export const authService: AuthService = {
     }
   },
   async register(input) {
+    if (isDemoAuth()) return mockDemoAuth.register(input);
     const { data, error } = await getSupabaseClient().auth.signUp({
       email: normalize(input.email),
       password: input.password,

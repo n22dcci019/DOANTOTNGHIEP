@@ -3,6 +3,9 @@
  * Kiểu dữ liệu nghiệp vụ chuẩn xác theo RULES.md.
  */
 
+import type { GeoPoint } from '../utils/geo';
+
+export type ShipmentPins = { pickup?: GeoPoint; delivery?: GeoPoint };
 export type VaiTro = 'dieu-phoi' | 'khach-hang' | 'tai-xe';
 
 export interface NguoiDung {
@@ -55,6 +58,7 @@ export interface LoHang {
   dungSai?: number;
   khoiLuongKg: number;
   diemLay: string;
+  pins?: ShipmentPins;
   diemGiao: string; // Đơn vị nhận và điểm giao là MỘT trường
   thoiGianKhoiHanh: string;
   thoiGianDuKienGiao?: string;

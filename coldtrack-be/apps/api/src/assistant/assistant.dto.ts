@@ -1,4 +1,5 @@
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
+import { cargoContexts, type CargoContext } from './cargo-temperature.js';
 
 export class VoiceQueryDto {
   @IsString()
@@ -13,4 +14,12 @@ export class VoiceQueryDto {
   @IsOptional()
   @IsUUID()
   shipment_id?: string;
+
+  @IsOptional()
+  @Matches(/^[a-zA-Z0-9_-]{1,48}$/)
+  context_device_code?: string;
+
+  @IsOptional()
+  @IsIn(cargoContexts)
+  context_cargo?: CargoContext;
 }

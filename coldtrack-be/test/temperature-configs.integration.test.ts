@@ -157,7 +157,7 @@ describe('temperature configs 2.5 (real PostgreSQL/Auth; no command publishing)'
   });
   it('g: invalid ranges fail API validation', async () => {
     const f = await fixture();
-    for (const [min, max] of [[-20, -18.5], [-25.5, -18], [-20, 25.5], [-20.25, -18]]) await error(await request(`/trips/${f.id}/temperature-configs`, 'admin', 'POST', { version: 1, target_min: min, target_max: max }), 400, 'VALIDATION_FAILED');
+    for (const [min, max] of [[-20, -18.5], [-25.5, -18], [22, 26.5], [-20.25, -18]]) await error(await request(`/trips/${f.id}/temperature-configs`, 'admin', 'POST', { version: 1, target_min: min, target_max: max }), 400, 'VALIDATION_FAILED');
     expect((await db.query('select id from public.temperature_config_versions where trip_id=$1', [f.id])).rowCount).toBe(0);
     expect((await db.query('select next_config_version_no from public.devices where id=$1', [f.device])).rows[0].next_config_version_no).toBe(1);
   });

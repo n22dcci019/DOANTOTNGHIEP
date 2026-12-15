@@ -4,10 +4,33 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../models/coldtrack_models.dart';
 
 class VoiceService extends ChangeNotifier {
+  VoiceService() {
+    _tts.setStartHandler(() {
+      if (_disposed || !_ttsEnabled) return;
+      _isSpeaking = true;
+      _notify();
+    });
+    _tts.setCompletionHandler(() {
+      _isSpeaking = false;
+      _notify();
+    });
+    _tts.setCancelHandler(() {
+      _isSpeaking = false;
+      _notify();
+    });
+    _tts.setErrorHandler((_) {
+      _isSpeaking = false;
+      _errorMessage = 'Không phát được giọng đọc tiếng Việt. Kiểm tra giọng tiếng Việt trong cài đặt chuyển văn bản thành giọng nói rồi thử lại.';
+      _notify();
+    });
+  }
+
   final SpeechToText _stt = SpeechToText();
   final FlutterTts _tts = FlutterTts();
 
-  bool _initialized = false;
+  Future<void>? _initializing;
+  bool _disposed = false;
+  int _speechRequest = 0;
   bool _speechAvailable = false;
   bool _isListening = false;
   bool _isSpeaking = false;
@@ -22,75 +45,109 @@ class VoiceService extends ChangeNotifier {
   String get partialTranscript => _partialTranscript;
   String? get errorMessage => _errorMessage;
 
-  Future<void> init() async {
-    if (_initialized) return;
-    _initialized = true;
-    try {
-      await _tts.setLanguage('vi-VN');
-      await _tts.setSpeechRate(0.5);
-      await _tts.setPitch(1.0);
-      _tts.setStartHandler(() {
-        _isSpeaking = true;
-        notifyListeners();
-      });
-      _tts.setCompletionHandler(() {
-        _isSpeaking = false;
-        notifyListeners();
-      });
-      _tts.setCancelHandler(() {
-        _isSpeaking = false;
-        notifyListeners();
-      });
-      _tts.setErrorHandler((_) {
-        _isSpeaking = false;
-        notifyListeners();
-      });
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
+  Future<void> init() => _initializing ??= _initialize();
+
+  Future<void> _initialize() async {
+    // Recognition initialization is independent of text-to-speech playback.
+    try {
       _speechAvailable = await _stt.initialize(
         onStatus: (status) {
           if (status == 'done' || status == 'notListening') {
             _isListening = false;
-            notifyListeners();
+            _notify();
           }
         },
         onError: (err) {
           _isListening = false;
           _errorMessage = 'Không nhận diện được giọng nói (${err.errorMsg}).';
-          notifyListeners();
+          _notify();
         },
       );
     } catch (_) {
       _speechAvailable = false;
     }
-    notifyListeners();
+    _notify();
+  }
+
+  Future<bool> _configureVietnameseVoice() async {
+    const unavailable = 'Thiết bị chưa có giọng đọc tiếng Việt. Hãy cài hoặc bật dữ liệu giọng nói Tiếng Việt trong cài đặt chuyển văn bản thành giọng nói, rồi nhấn Nghe lại.';
+    final voices = await _tts.getVoices;
+    Map<String, String>? selected;
+    if (voices is List) {
+      for (final voice in voices) {
+        if (voice is! Map) continue;
+        final locale = voice['locale']?.toString() ?? '';
+        final language = locale.replaceAll('_', '-').toLowerCase();
+        final name = voice['name']?.toString() ?? '';
+        if (!RegExp(r'^vi(?:-|$)').hasMatch(language) || name.isEmpty) continue;
+        selected = {'name': name, 'locale': locale};
+        if (language == 'vi-vn') break;
+      }
+    }
+    if (selected == null) {
+      _errorMessage = unavailable;
+      return false;
+    }
+    final locale = selected['locale']!;
+    if (await _tts.isLanguageAvailable(locale) != true ||
+        await _tts.setLanguage(locale) != 1 ||
+        await _tts.setVoice(selected) != 1) {
+      _errorMessage = unavailable;
+      return false;
+    }
+    await _tts.setSpeechRate(0.5);
+    await _tts.setPitch(1.0);
+    return true;
   }
 
   void toggleTts() {
     _ttsEnabled = !_ttsEnabled;
     if (!_ttsEnabled) {
       stopSpeaking();
+      _errorMessage = null;
     }
-    notifyListeners();
+    _notify();
   }
 
   Future<void> stopSpeaking() async {
+    _speechRequest++;
     try {
       await _tts.stop();
     } catch (_) {}
     _isSpeaking = false;
-    notifyListeners();
+    _notify();
   }
 
   /// Strictly speaks ONLY backend-authorized `spokenText` from VoiceQueryResponse.
   Future<void> speakScopedResponse(VoiceQueryResponse response) async {
-    if (!_ttsEnabled || response.spokenText.trim().isEmpty) return;
-    await init();
+    if (_disposed || !_ttsEnabled || response.spokenText.trim().isEmpty) return;
+    final request = ++_speechRequest;
+    _errorMessage = null;
     try {
       await _tts.stop();
-      await _tts.speak(response.spokenText);
+      if (_disposed || !_ttsEnabled || request != _speechRequest) return;
+      // Recheck on every playback: the user may have installed a voice since the last attempt.
+      final ready = await _configureVietnameseVoice();
+      if (_disposed || !_ttsEnabled || request != _speechRequest) return;
+      if (!ready) {
+        _isSpeaking = false;
+        _notify();
+        return;
+      }
+      if (await _tts.speak(response.spokenText) != 1) {
+        _errorMessage = 'Không phát được giọng đọc tiếng Việt. Vui lòng nhấn Nghe lại.';
+        _isSpeaking = false;
+      }
+      _notify();
     } catch (_) {
+      if (_disposed || !_ttsEnabled || request != _speechRequest) return;
       _isSpeaking = false;
-      notifyListeners();
+      _errorMessage = 'Không khởi động được giọng đọc tiếng Việt. Kiểm tra cài đặt giọng nói trên thiết bị rồi thử lại.';
+      _notify();
     }
   }
 
@@ -102,12 +159,12 @@ class VoiceService extends ChangeNotifier {
 
     if (!_speechAvailable) {
       _errorMessage = 'Thiết bị chưa hỗ trợ nhận diện giọng nói hoặc chưa cấp quyền Micro.';
-      notifyListeners();
+      _notify();
       return;
     }
 
     _isListening = true;
-    notifyListeners();
+    _notify();
 
     await _stt.listen(
       localeId: 'vi_VN',
@@ -115,10 +172,10 @@ class VoiceService extends ChangeNotifier {
       pauseFor: const Duration(seconds: 3),
       onResult: (result) {
         _partialTranscript = result.recognizedWords;
-        notifyListeners();
+        _notify();
         if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
           _isListening = false;
-          notifyListeners();
+          _notify();
           onFinalResult(result.recognizedWords.trim());
         }
       },
@@ -130,11 +187,13 @@ class VoiceService extends ChangeNotifier {
       await _stt.stop();
     } catch (_) {}
     _isListening = false;
-    notifyListeners();
+    _notify();
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _speechRequest++;
     _stt.cancel();
     _tts.stop();
     super.dispose();

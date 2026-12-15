@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MobileVoiceQueryResponse } from '../../services/mobileApi';
+import { VIETNAMESE_VOICE_UNAVAILABLE, vietnameseSpeechError, waitForVietnameseVoice } from './vietnameseSpeech';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -64,6 +65,9 @@ function mapSpeechError(code: string): string {
 
 export function useWebVoice() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const speechRequestRef = useRef<AbortController | null>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const ttsEnabledRef = useRef(true);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(true);
@@ -74,6 +78,9 @@ export function useWebVoice() {
   const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   const stopSpeaking = useCallback(() => {
+    speechRequestRef.current?.abort();
+    speechRequestRef.current = null;
+    utteranceRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -94,42 +101,68 @@ export function useWebVoice() {
   }, []);
 
   const toggleTts = useCallback(() => {
-    setTtsEnabled(prev => {
-      const next = !prev;
-      if (!next) stopSpeaking();
-      return next;
-    });
+    ttsEnabledRef.current = !ttsEnabledRef.current;
+    setTtsEnabled(ttsEnabledRef.current);
+    if (!ttsEnabledRef.current) {
+      stopSpeaking();
+      setErrorMessage(null);
+    }
   }, [stopSpeaking]);
 
   const speakText = useCallback(
-    (text: string) => {
-      if (!ttsEnabled || !text.trim()) return;
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    async (text: string) => {
+      if (!ttsEnabledRef.current || !text.trim()) return;
+      stopSpeaking();
+      setErrorMessage(null);
+      if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+        setErrorMessage('Trình duyệt chưa hỗ trợ đọc giọng nói. Bạn vẫn có thể xem câu trả lời bằng chữ.');
+        return;
+      }
+      const request = new AbortController();
+      speechRequestRef.current = request;
       try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
+        const synthesis = window.speechSynthesis;
+        const viVoice = await waitForVietnameseVoice(synthesis, request.signal);
+        if (request.signal.aborted) return;
+        if (!viVoice) {
+          setErrorMessage(VIETNAMESE_VOICE_UNAVAILABLE);
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(text.normalize('NFC'));
         utterance.lang = 'vi-VN';
         utterance.rate = 1.0;
         utterance.pitch = 1.0;
-        const voices = window.speechSynthesis.getVoices?.() ?? [];
-        const viVoice = voices.find(v => v.lang.toLowerCase().startsWith('vi'));
-        if (viVoice) utterance.voice = viVoice;
-        utterance.onstart = () => setIsSpeaking(true);
-        utterance.onend = () => setIsSpeaking(false);
-        utterance.onerror = () => setIsSpeaking(false);
+        utterance.voice = viVoice;
+        utteranceRef.current = utterance;
+        utterance.onstart = () => {
+          if (!request.signal.aborted) setIsSpeaking(true);
+        };
+        utterance.onend = () => {
+          if (request.signal.aborted) return;
+          utteranceRef.current = null;
+          setIsSpeaking(false);
+        };
+        utterance.onerror = event => {
+          if (request.signal.aborted) return;
+          utteranceRef.current = null;
+          setIsSpeaking(false);
+          setErrorMessage(vietnameseSpeechError(event.error));
+        };
         setIsSpeaking(true);
-        window.speechSynthesis.speak(utterance);
+        synthesis.speak(utterance);
       } catch {
+        if (request.signal.aborted) return;
         setIsSpeaking(false);
+        setErrorMessage(vietnameseSpeechError('synthesis-failed'));
       }
     },
-    [ttsEnabled],
+    [stopSpeaking],
   );
 
   /** Strictly speaks ONLY backend-authorized `spoken_text` from VoiceQueryResponse. */
   const speakScopedResponse = useCallback(
     (response: MobileVoiceQueryResponse) => {
-      speakText(response.spoken_text);
+      return speakText(response.spoken_text);
     },
     [speakText],
   );
@@ -206,6 +239,8 @@ export function useWebVoice() {
 
   useEffect(() => {
     return () => {
+      speechRequestRef.current?.abort();
+      utteranceRef.current = null;
       try {
         recognitionRef.current?.abort();
       } catch {

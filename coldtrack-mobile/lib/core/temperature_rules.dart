@@ -3,6 +3,12 @@ import 'package:intl/intl.dart';
 
 enum ThermalStatus { inRange, nearLimit, outOfRange, critical }
 
+const temperaturePresets = [
+  (name: 'Đông lạnh', min: -22.0, max: -18.0),
+  (name: 'Bảo quản mát', min: 2.0, max: 8.0),
+  (name: 'Test nhiệt độ phòng', min: 22.0, max: 26.0),
+];
+
 extension ThermalStatusX on ThermalStatus {
   String get labelVi {
     switch (this) {
@@ -57,8 +63,8 @@ String? validateThresholdRange(double min, double max) {
   if (!min.isFinite || !max.isFinite) {
     return 'Vui lòng nhập đầy đủ ngưỡng nhiệt độ.';
   }
-  if (min < -25.0 || max > 25.0) {
-    return 'Dải hợp lệ toàn hệ thống phải nằm trong [-25,0°C; +25,0°C].';
+  if (min < -25.0 || max > 26.0) {
+    return 'Dải nhiệt độ phải nằm trong khoảng từ -25°C đến 26°C.';
   }
   if ((min * 2).roundToDouble() != min * 2 || (max * 2).roundToDouble() != max * 2) {
     return 'Ngưỡng nhiệt độ phải là bội số của 0,5°C.';

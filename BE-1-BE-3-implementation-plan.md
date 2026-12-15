@@ -4,6 +4,8 @@ Ngày15/11/2026. Đầu vào: [BE-0 v0.5 rút gọn](BE-0-thiet-ke-backend-coldt
 
 ## Quyết định hiện hành
 
+**Cập nhật 14/12/2026.** [Phương án B](docs/VOICE-ALERTS-MQTT-A7682S.md) dùng MQTT và A7682S để gọi riêng điều phối bằng SIM Viettel. Tài xế nhận thông báo trong ứng dụng.
+
 NestJS/TypeScript,Kysely+pg, Supabase CLI SQL migrations duy nhất. Mosquitto TLS với credential/ACL từng thiết bị; password file server đồng bộ, thu hồi dùng restart broker có kiểm soát, không coi reload là đã ngắt phiên. API/ingest/publisher/simulator chạy process/container riêng trên máy Compose demo; Supabase DB/Auth/Storage/Realtime. Không cam kết miễn phí24/7; kiểm tra quota/mạng DB trước demo.
 
 Relay theo hysteresis min/max, mọi đổi cách>=45 giây. Chỉ admin cấu hình/gửi tay; lệnh tay mặc định600,tối đa1800 giây; tổng thời lượng off đã cấp<=1200/chuyến, không hoàn. Chỉ GPS/NTP cho UTC, thiếu thì unknown. Auto/deadline monotonic độc lập mạng. relay_state là lệnh firmware, không xác nhận máy nén vật lý.
@@ -82,10 +84,21 @@ Nghiệm thu thiết bị thật bắt buộc:
 3. Simulator không thay hai bằng chứng trên. Ghi riêng test chưa chạy/chưa đạt do firmware/thiết bị, không báo đạt đầu-cuối chỉ từ API test.
 4. Báo cáo/demo ghi **10/30/20 phút là giá trị thiết kế, không phải kết quả nghiên cứu thời gian hỏng của hàng**; ghi cả giới hạn relay_state.
 
+## Bổ sung — Gọi cảnh báo qua A7682S
+
+[Lịch gọi điều phối](docs/VOICE-ALERTS-MQTT-A7682S.md) áp dụng cho CT-001 thực đang vận chuyển. T0 do server ghi khi mở đợt cảnh báo.
+
+1. Worker ghi thông báo ứng dụng cho hai vai trò và nhắc tài xế sau 120 hoặc 180 giây. Sau lời nhắc 120 giây, worker kiểm tra lại cảnh báo, kết nối và khoảng chặn 600 giây theo `alert_id`.
+2. Worker dùng `outbox_events` và gửi lệnh qua `devices/CT-001/commands`. ACK, xử lý xong, phục hồi hoặc kết thúc chuyến đều dừng lịch.
+3. Firmware `ct001-live` dùng số điều phối cục bộ, lưu mã chống trùng vào NVS và gửi trạng thái qua `devices/CT-001/events`.
+4. Nghiệm thu với thiết bị thật gồm kiểm tra thời điểm nhắc, đổ chuông ở số điều phối, hủy trước và trong cuộc gọi, mất MQTT, khởi động lại và lệnh trùng hoặc quá hạn.
+
 ## Bàn giao và giới hạn lượt này
 
 Mỗi giai đoạn bàn giao code/migration bổ sung, contract/OpenAPI, test report và runbook. Sau sửa code chạy graphify update . theo quy tắc dự án. Lượt v0.5 chỉ soạn tài liệu, chưa BE-1/apply schema môi trường thật/nghiệm thu thiết bị; không mở lại quyết định điều khiển cũ đã được yêu cầu thay thế.
 
 ## Ghi chú thay đổi
+
+- 14/12/2026 — Bổ sung worker, thông báo ứng dụng và firmware A7682S cho phương án B. Cần nghiệm thu cuộc gọi trên thiết bị thật.
 
 - 26/11/2026 — Chốt seed bước 1.8, bootstrap admin qua Auth Admin API và kiểm tra drift bằng `kysely-codegen`. Simulator bước 3.7 chạy 4 thiết bị mô phỏng.

@@ -3,11 +3,16 @@ import 'leaflet/dist/leaflet.css';
 
 export function createVehicleDivIcon(label = 'IoT', isCritical = false): L.DivIcon {
   const bg = isCritical ? '#dc2626' : '#2563eb';
+  const width = Math.max(36, label.length * 8 + 20);
+  const badge = document.createElement('div');
+  badge.textContent = label;
+  badge.style.cssText = `display:flex;align-items:center;justify-content:center;height:34px;border-radius:999px;background:${bg};color:#fff;font-size:11px;font-weight:700;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(15,23,42,0.35);white-space:nowrap;`;
   return L.divIcon({
     className: 'coldtrack-vehicle-marker',
-    html: `<div style="display:flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;background:${bg};color:#fff;font-size:11px;font-weight:700;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(15,23,42,0.35);white-space:nowrap;">${label}</div>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
+    html: badge,
+    iconSize: [width, 34],
+    iconAnchor: [width / 2, 17],
+    popupAnchor: [0, -17],
   });
 }
 

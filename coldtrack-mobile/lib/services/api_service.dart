@@ -110,12 +110,16 @@ class ApiService {
     String text, {
     String? tripId,
     String? shipmentId,
+    String? contextDeviceCode,
+    String? contextCargo,
   }) async {
     final data = await _request(
       'POST',
       '/api/v1/assistant/voice-query',
       body: {
         'text': text,
+        'context_device_code': ?contextDeviceCode,
+        'context_cargo': ?contextCargo,
         'trip_id': ?tripId,
         'shipment_id': ?shipmentId,
       },

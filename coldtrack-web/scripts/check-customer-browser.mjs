@@ -12,7 +12,8 @@ try {
   const menu = page.getByRole('navigation', { name: 'Menu chính' }); if (await menu.getByRole('link').count() !== 4) problems.push('Customer sidebar does not have four links.');
   if (await page.getByRole('columnheader', { name: /Tài xế|Biển số|Thiết bị/ }).count()) problems.push('Internal columns exposed.');
   await navigate('/kh/tao-lo-hang');
-  await page.getByLabel(/^Điểm lấy hàng/).selectOption('hcm'); await page.getByLabel(/^Điểm giao hàng/).selectOption('ct');
+  await page.getByLabel(/^Điểm lấy hàng/).fill('Kho lạnh Tân Tạo, Bình Tân, TP.HCM');
+  await page.getByLabel(/^Điểm giao hàng/).fill('Trung tâm phân phối Mega, Cần Thơ');
   await page.getByLabel(/^Loại hàng hóa/).selectOption('ice-cream');
   if (await page.getByLabel(/^Nhiệt độ mục tiêu/).inputValue() !== '-22' || await page.getByLabel(/^Dung sai/).inputValue() !== '2') problems.push('Product defaults not applied.');
   await page.getByLabel(/^Khối lượng/).fill('1500'); await page.getByLabel(/^Quy cách đóng gói/).selectOption('Thùng xốp bảo ôn tiêu chuẩn');

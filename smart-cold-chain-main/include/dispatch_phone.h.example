@@ -1,0 +1,3 @@
+#pragma once
+// Copy to dispatch_phone.h and set the single dispatch number in E.164 format.
+#define CT001_DISPATCH_PHONE ""

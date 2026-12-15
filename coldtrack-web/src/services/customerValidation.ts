@@ -1,10 +1,38 @@
 ﻿import { rangeVi } from './adminTypes';
 import type { CustomerConfig, ShipmentForm } from './customerTypes';
+import type { ShipmentPins } from '../mock/types';
+import { formatCoordinates, isCoordinate, parseCoordinates } from '../utils/geo';
+
+export const MAX_ADDRESS_LENGTH = 400;
+
+export function shipmentJourney(input: ShipmentForm, config: CustomerConfig) {
+  function stop(key: keyof ShipmentPins) {
+    const text = input[key].trim();
+    const preset = config.locations.find(item => item.id === text || item.label === text);
+    const point = input.pins?.[key] ?? preset?.point ?? parseCoordinates(text);
+    return { label: preset?.label ?? text, point, approximate: !!preset?.point && !input.pins?.[key] };
+  }
+
+  const pickup = stop('pickup');
+  const delivery = stop('delivery');
+  const pins: ShipmentPins = { pickup: pickup.point, delivery: delivery.point };
+  const normalize = (label: string) => label.normalize().replace(/\s+/g, ' ').toLowerCase();
+  const sameAddress = !!pickup.label && normalize(pickup.label) === normalize(delivery.label);
+  const samePoint = !!pickup.point && !!delivery.point && formatCoordinates(pickup.point) === formatCoordinates(delivery.point);
+  return { pickup, delivery, pins, duplicate: sameAddress || samePoint };
+}
+
 export function validateShipmentForm(input: ShipmentForm, config: CustomerConfig, now: string) {
   const errors: Record<string, string> = {};
-  if (!config.locations.some(item => item.id === input.pickup)) errors.pickup = 'Vui lòng chọn điểm lấy hàng.';
-  if (!config.locations.some(item => item.id === input.delivery)) errors.delivery = 'Vui lòng chọn điểm giao hàng.';
-  else if (input.pickup === input.delivery) errors.delivery = 'Điểm giao phải khác điểm lấy hàng.';
+  const journey = shipmentJourney(input, config);
+  for (const key of ['pickup', 'delivery'] as const) {
+    const { label, point } = journey[key];
+    if (!label) errors[key] = key === 'pickup' ? 'Vui lòng chọn điểm lấy hàng.' : 'Vui lòng chọn điểm giao hàng.';
+    else if (label.length > MAX_ADDRESS_LENGTH) errors[key] = `Địa chỉ tối đa ${MAX_ADDRESS_LENGTH} ký tự.`;
+    else if (/[|→\r\n]|->/.test(label)) errors[key] = 'Địa chỉ không được chứa dấu |, → hoặc ->.';
+    else if (point && !isCoordinate(point.lat, point.lng)) errors[key] = 'Tọa độ không hợp lệ.';
+  }
+  if (!errors.delivery && journey.duplicate) errors.delivery = 'Điểm giao phải khác điểm lấy hàng.';
   if (!config.products.some(item => item.id === input.product)) errors.product = 'Vui lòng chọn loại hàng hóa.';
   const weight = Number(input.weight); if (!input.weight.trim() || !Number.isFinite(weight) || weight <= 0 || weight > config.maxWeightKg) errors.weight = `Khối lượng phải lớn hơn 0 và không vượt quá ${new Intl.NumberFormat('vi-VN').format(config.maxWeightKg)} kg.`;
   if (!config.packaging.includes(input.packaging)) errors.packaging = 'Vui lòng chọn quy cách đóng gói.';

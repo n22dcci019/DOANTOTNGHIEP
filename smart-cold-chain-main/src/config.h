@@ -4,12 +4,7 @@
 #define DEVICE_ID "coldchain-01"
 
 // ===================== MẠNG =====================
-// 0 = WiFi (dev/demo)   1 = 4G qua module SIM A7682S (TinyGSM)
-#define NET_MODE 1
-
-#define WIFI_SSID "Abc"
-#define WIFI_PASS "letienduc"
-
+// AUTO prefers confirmed Wi-Fi profiles with 4G failover (see ct001_network.h).
 #define APN "v-internet"          // Viettel: v-internet | Vinaphone: m3-world | Mobifone: m-wap
 
 // ===================== MQTT (Mosquitto) =====================
@@ -23,13 +18,12 @@
 #define DEFAULT_SETPOINT       4.0f    // °C, mục tiêu điều khiển TEC
 #define DEFAULT_TEMP_MIN       0.0f    // dưới mức này -> cảnh báo temp_low
 #define DEFAULT_TEMP_MAX       8.0f    // trên mức này -> cảnh báo temp_high
-#define DEFAULT_TEMP_CRITICAL  12.0f   // nguy hiểm -> temp_critical (+ gọi điện nếu 4G)
+#define DEFAULT_TEMP_CRITICAL  12.0f
 
 #define DOOR_OPEN_ALERT_MS     60000UL   // cửa mở quá 60s -> cảnh báo
-#define CRITICAL_HOLD_MS       30000UL   // quá ngưỡng nguy hiểm liên tục 30s mới gọi
-#define CALL_COOLDOWN_MS       600000UL  // tối thiểu 10 phút giữa 2 cuộc gọi
-#define CALL_RING_MS           25000UL   // đổ chuông 25s rồi tự cúp
-#define ALERT_PHONE            "+84900000000"
+// Backend schedules dispatch calls. Only the local dispatch_phone.h supplies the destination.
+#define CALL_RING_MS           25000UL
+#define CALL_MAX_MS            60000UL
 
 // ===================== SD CARD (đệm offline) =====================
 #define BUF_FILE        "/buffer.jsonl"

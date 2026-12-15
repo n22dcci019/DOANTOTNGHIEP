@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { useEffect } from 'react';
-import type { ReactNode } from 'react';
+import { demoSession } from '../../auth/demoSession.fixture';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from '../../auth/AuthContext';
+import { AuthProvider } from '../../auth/AuthContext';
 import { DriverProvider } from '../../services/DriverContext';
 import { createMockAdminService } from '../../services/adminService';
 import { createDriverService } from '../../services/driverService';
@@ -17,10 +16,10 @@ import { MOCK_USERS } from '../../mock/data';
 import { AUTH_MOCK } from '../../mock/auth';
 import { App } from '../../App';
 configure({ asyncUtilTimeout: 5000 }); afterEach(cleanup);
-function Identity({ children }: { children: ReactNode }) { const { setUser } = useAuth(); useEffect(() => { setUser(MOCK_USERS.taiXe); }, []); return children; }
 function setup(path = '/tx/chuyen', scenario: 'data' | 'empty' | 'error' = 'data') {
   const source = createMockAdminService({ demo: true, delayMs: 0 }); const service = createDriverService(MOCK_USERS.taiXe, source, { demo: true }); service.setDemoState!(scenario);
-  render(<AuthProvider><Identity><DriverProvider service={service}><MemoryRouter initialEntries={[path]}><Routes><Route path="/tx" element={<AppLayout />}><Route index element={<Navigate to="/tx/chuyen" replace />} /><Route path="chuyen" element={<DriverCurrentPage />} /><Route path="lich-su" element={<DriverHistoryPage />} /><Route path="canh-bao" element={<DriverAlertsPage />} /><Route path="cai-dat" element={<DriverSettingsPage />} /></Route></Routes></MemoryRouter></DriverProvider></Identity></AuthProvider>);
+  demoSession(MOCK_USERS.taiXe);
+  render(<AuthProvider><DriverProvider service={service}><MemoryRouter initialEntries={[path]}><Routes><Route path="/tx" element={<AppLayout />}><Route index element={<Navigate to="/tx/chuyen" replace />} /><Route path="chuyen" element={<DriverCurrentPage />} /><Route path="lich-su" element={<DriverHistoryPage />} /><Route path="canh-bao" element={<DriverAlertsPage />} /><Route path="cai-dat" element={<DriverSettingsPage />} /></Route></Routes></MemoryRouter></DriverProvider></AuthProvider>);
   return { source, service };
 }
 describe('B4 driver screens', () => {
@@ -57,7 +56,11 @@ describe('B4 driver screens', () => {
     setup('/tx/cai-dat?tab=thresholds'); await screen.findByRole('heading', { name: 'Thông tin tài khoản' }); expect(screen.getAllByRole('tab')).toHaveLength(2); expect((screen.getByLabelText('Vai trò') as HTMLInputElement).readOnly).toBe(true); expect(screen.queryByRole('tab', { name: /Ngưỡng/ })).toBeNull(); fireEvent.change(screen.getByLabelText('Họ và tên'), { target: { value: 'Tài xế cập nhật' } }); fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' })); await screen.findByText('Thông tin tài khoản đã được cập nhật thành công!'); expect(screen.getByText('Tài xế cập nhật')).toBeTruthy();
   });
   it('logs in as driver through B1 and denies both admin and customer routes', async () => {
-    window.history.replaceState({}, '', '/login'); render(<App />); fireEvent.change(screen.getByLabelText(/^Email hoặc tên đăng nhập/), { target: { value: MOCK_USERS.taiXe.email } }); fireEvent.change(screen.getByLabelText(/^Mật khẩu/), { target: { value: AUTH_MOCK.password } }); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ })); await screen.findByRole('heading', { name: 'Giám sát chuyến xe CT-2026-0156' }); expect(window.location.pathname).toBe('/tx/chuyen');
+    demoSession();
+    window.history.replaceState({}, '', '/login');
+    render(<App />);
+    await screen.findByRole('form');
+    fireEvent.change(screen.getByLabelText(/^Email hoặc tên đăng nhập/), { target: { value: MOCK_USERS.taiXe.email } }); fireEvent.change(screen.getByLabelText(/^Mật khẩu/), { target: { value: AUTH_MOCK.password } }); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ })); await screen.findByRole('heading', { name: 'Giám sát chuyến xe CT-2026-0156' }); expect(window.location.pathname).toBe('/tx/chuyen');
     for (const path of ['/admin', '/kh/lo-hang']) { window.history.pushState({}, '', path); fireEvent.popState(window); await screen.findByRole('heading', { name: 'Không có quyền truy cập' }); expect(screen.queryByRole('navigation', { name: 'Menu chính' })).toBeNull(); }
   });
 });

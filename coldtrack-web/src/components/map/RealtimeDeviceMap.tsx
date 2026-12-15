@@ -17,6 +17,7 @@ export interface RealtimeDeviceMapProps {
   lat: number | null;
   lng: number | null;
   gpsFix?: boolean;
+  gpsStatus?: string | null;
   lastUpdatedAt?: string | null;
   trail?: RealtimeTrailPoint[];
   temperatureC?: number | null;
@@ -25,6 +26,15 @@ export interface RealtimeDeviceMapProps {
 }
 
 const DEFAULT_CENTER: [number, number] = [10.7769, 106.7009];
+
+function gpsWaitingLabel(status?: string | null) {
+  switch (status) {
+    case 'not_sampled': return 'Thiết bị chưa đọc GPS';
+    case 'no_data': return 'Chưa nhận được dữ liệu từ mô-đun GPS';
+    case 'no_fix': return 'GPS đang tìm vệ tinh';
+    default: return 'Đang chờ tín hiệu GPS';
+  }
+}
 
 function formatDateTimeVi(iso: string | null | undefined): string {
   if (!iso) return 'Chưa có dữ liệu';
@@ -47,6 +57,7 @@ export function RealtimeDeviceMap({
   lat,
   lng,
   gpsFix = true,
+  gpsStatus,
   lastUpdatedAt,
   trail = [],
   temperatureC,
@@ -59,11 +70,11 @@ export function RealtimeDeviceMap({
   const polylineRef = useRef<L.Polyline | null>(null);
   const hasCenteredRef = useRef(false);
 
-  const hasCoords = lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng) && gpsFix !== false;
+  const hasCoords = gpsFix && lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 
   const trailLatLngs = useMemo<[number, number][]>(() => {
     const pts = trail
-      .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+      .filter(p => Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180)
       .map(p => [p.lat, p.lng] as [number, number]);
     if (hasCoords && lat !== null && lng !== null) {
       const last = pts[pts.length - 1];
@@ -113,6 +124,10 @@ export function RealtimeDeviceMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    mapRef.current?.invalidateSize();
+  }, [height]);
+
   // Update marker position & polyline smoothly without recreating the map
   useEffect(() => {
     const map = mapRef.current;
@@ -121,30 +136,36 @@ export function RealtimeDeviceMap({
 
     polyline.setLatLngs(trailLatLngs);
 
-    if (!hasCoords || lat === null || lng === null) return;
+    if (!hasCoords || lat === null || lng === null) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      hasCenteredRef.current = false;
+      return;
+    }
 
     const label = vehiclePlate || deviceCode;
     const icon = createVehicleDivIcon(label, isCritical);
-    const popupHtml = `
-      <div style="font-size:12px;line-height:1.5">
-        <strong>${label}</strong><br/>
-        Tọa độ: ${lat.toFixed(5)}, ${lng.toFixed(5)}<br/>
-        ${temperatureC != null ? `Nhiệt độ: <b>${temperatureC.toFixed(1)} °C</b><br/>` : ''}
-        Cập nhật: ${formatDateTimeVi(lastUpdatedAt)}
-      </div>
-    `;
+    const popup = document.createElement('div');
+    popup.style.cssText = 'font-size:12px;line-height:1.5;white-space:pre-line';
+    const title = document.createElement('strong');
+    title.textContent = label;
+    popup.append(title, `\nTọa độ: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    if (temperatureC != null) popup.append(`\nNhiệt độ: ${temperatureC.toFixed(1)} °C`);
+    popup.append(`\nCập nhật: ${formatDateTimeVi(lastUpdatedAt)}`);
 
     if (!markerRef.current) {
-      markerRef.current = L.marker([lat, lng], { icon }).addTo(map).bindPopup(popupHtml);
+      markerRef.current = L.marker([lat, lng], { icon }).addTo(map).bindPopup(popup);
     } else {
       markerRef.current.setLatLng([lat, lng]);
       markerRef.current.setIcon(icon);
-      markerRef.current.setPopupContent(popupHtml);
+      markerRef.current.setPopupContent(popup);
     }
 
     if (!hasCenteredRef.current) {
-      map.setView([lat, lng], 14, { animate: true });
+      map.setView([lat, lng], 14, { animate: false });
       hasCenteredRef.current = true;
+    } else if (!map.getBounds().contains([lat, lng])) {
+      map.panTo([lat, lng]);
     }
   }, [hasCoords, lat, lng, trailLatLngs, deviceCode, vehiclePlate, temperatureC, lastUpdatedAt, isCritical]);
 
@@ -176,10 +197,10 @@ export function RealtimeDeviceMap({
             <MapPin size={15} color="#2563eb" />
             {hasCoords && lat !== null && lng !== null
               ? `${lat.toFixed(5)}, ${lng.toFixed(5)}`
-              : 'Đang chờ tín hiệu GPS'}
+              : gpsWaitingLabel(gpsStatus)}
           </span>
           <span style={{ color: '#64748b' }}>
-            Cập nhật gần nhất: <strong>{formatDateTimeVi(lastUpdatedAt)}</strong>
+            {hasCoords ? 'Cập nhật gần nhất' : 'Mẫu đo gần nhất'}: <strong>{formatDateTimeVi(lastUpdatedAt)}</strong>
           </span>
           {trailLatLngs.length > 1 && (
             <span style={{ color: '#2563eb', fontWeight: 500 }}>
@@ -195,7 +216,7 @@ export function RealtimeDeviceMap({
             onClick={handleFocus}
           >
             <Crosshair size={14} />
-            Focus vào thiết bị
+            Đưa thiết bị về giữa bản đồ
           </button>
           {hasCoords && lat !== null && lng !== null ? (
             <a

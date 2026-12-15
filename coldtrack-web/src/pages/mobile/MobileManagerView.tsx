@@ -6,6 +6,7 @@ import {
   type MobileManagedTripItem,
   type MobileManagerSummary,
 } from '../../services/mobileApi';
+import { DeviceNetwork } from '../../components/common/DeviceNetwork';
 import { MobileManagerThresholdView } from './MobileManagerThresholdView';
 import { MobileVoiceAssistantPanel } from './MobileVoiceAssistantPanel';
 
@@ -83,6 +84,7 @@ export function MobileManagerView({ onLogout }: MobileManagerViewProps) {
       </header>
 
       <main className="cm-content">
+        <DeviceNetwork initiallyOpen={new URLSearchParams(window.location.search).has('network')} />
         {loading ? (
           <div className="cm-card" style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>
             Đang tải danh sách chuyến...

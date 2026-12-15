@@ -1,4 +1,8 @@
+import type { ShipmentPins } from '../mock/types';
+import { parseCoordinates } from '../utils/geo';
+
 export interface ParsedWarehouseNotes {
+  pins?: ShipmentPins;
   diemLay?: string;
   diemGiao?: string;
   khoiLuongKg?: number;
@@ -53,7 +57,7 @@ export function parseWarehouseNotes(raw: string | null | undefined): ParsedWareh
 
   const segments = raw
     .trim()
-    .split(/\s*\|\s*(?=(?:Tuyến|Khối lượng|Đóng gói|Khởi hành dự kiến|Ghi chú)\s*:)/i);
+    .split(/\s*\|\s*(?=(?:Tuyến|Tọa độ lấy|Tọa độ giao|Khối lượng|Đóng gói|Khởi hành dự kiến|Ghi chú)\s*:)/i);
 
   const result: ParsedWarehouseNotes = {};
   const explicitNotes: string[] = [];
@@ -73,6 +77,20 @@ export function parseWarehouseNotes(raw: string | null | undefined): ParsedWareh
         if (delivery) result.diemGiao = delivery;
       }
       continue;
+    }
+
+    const pinMatch = part.match(/^Tọa độ (lấy|giao)\s*:\s*(.+)$/i);
+    if (pinMatch && explicitNotes.length) {
+      explicitNotes.push(part);
+      continue;
+    }
+    if (pinMatch) {
+      const point = parseCoordinates(pinMatch[2]);
+      if (point) {
+        const key = pinMatch[1].toLowerCase() === 'lấy' ? 'pickup' : 'delivery';
+        result.pins = { ...result.pins, [key]: point };
+        continue;
+      }
     }
 
     const weightMatch = part.match(/^Khối lượng\s*:\s*(.+)$/i);

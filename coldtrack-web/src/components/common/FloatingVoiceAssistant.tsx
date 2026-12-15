@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Mic } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { MobileVoiceAssistantPanel } from '../../pages/mobile/MobileVoiceAssistantPanel';
 import { fetchMySummary } from '../../services/mobileApi';
@@ -10,7 +11,7 @@ interface SummaryMeta {
   suggestions?: string[];
 }
 
-export function FloatingVoiceAssistant() {
+export function FloatingVoiceAssistant({ inHeader = false }: { inHeader?: boolean }) {
   const { currentUser } = useAuth();
   const [open, setOpen] = useState(false);
   const [scopeLabel, setScopeLabel] = useState<string | null>(null);
@@ -50,24 +51,28 @@ export function FloatingVoiceAssistant() {
     <>
       <button
         type="button"
-        className="cm-fab"
-        style={{ right: 16, bottom: 18 }}
+        className={inHeader ? 'admin-primary' : 'cm-fab'}
+        style={inHeader ? undefined : { right: 16, bottom: 18 }}
+        aria-label="Hỏi trợ lý"
+        aria-expanded={open}
+        title="Hỏi trợ lý"
         onClick={handleOpen}
       >
-        <Mic size={18} />
-        Hỏi trợ lý
+        <Mic size={inHeader ? 16 : 18} />
+        <span className={inHeader ? 'hidden sm:inline' : undefined}>Hỏi trợ lý</span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div className="cm-sheet-backdrop" onClick={() => setOpen(false)}>
           <div className="cm-sheet" onClick={e => e.stopPropagation()}>
             <MobileVoiceAssistantPanel
               scopeLabel={scopeLabel ?? defaultScope}
-              suggestions={suggestions ?? defaultSuggestions}
+              suggestions={suggestions ?? [...defaultSuggestions, 'Gợi ý nhiệt độ theo loại hàng']}
               onClose={() => setOpen(false)}
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

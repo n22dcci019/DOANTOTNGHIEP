@@ -13,7 +13,7 @@ export function MobileThermalBar({ targetMin, targetMax, currentTemp }: MobileTh
     (currentTemp === null || currentTemp === undefined || (currentTemp >= -25 && currentTemp <= -15));
 
   const scaleMin = -25.0;
-  const scaleMax = fitsFrozen ? -15.0 : 25.0;
+  const scaleMax = fitsFrozen ? -15.0 : Math.max(26, targetMax, currentTemp ?? 0);
 
   const fraction = (value: number) => {
     const raw = (value - scaleMin) / (scaleMax - scaleMin);
@@ -32,7 +32,7 @@ export function MobileThermalBar({ targetMin, targetMax, currentTemp }: MobileTh
           className="cm-thermal-target"
           style={{
             left: `${minFrac * 100}%`,
-            width: `${Math.max(4, (maxFrac - minFrac) * 100)}%`,
+            width: `${Math.max(0, maxFrac - minFrac) * 100}%`,
           }}
         />
         {curFrac !== null && (

@@ -1,11 +1,10 @@
-﻿import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+﻿import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { adminService } from './adminService';
 import { createAdminApiService } from './adminApiService';
 import { getApiBaseUrl } from './apiClient';
+import { useDashboardData } from './useDashboardData';
 import type { AdminData, AdminService, DemoState } from './adminTypes';
-
-const LIVE_POLL_INTERVAL_MS = 10_000;
 
 interface AdminContextValue {
   data: AdminData | null;
@@ -16,65 +15,12 @@ interface AdminContextValue {
   demoState: (state: DemoState) => void;
 }
 const AdminContext = createContext<AdminContextValue | null>(null);
-const defaultAdminService: AdminService =
-  import.meta.env.VITE_DEMO !== 'true' && getApiBaseUrl() ? createAdminApiService() : adminService;
-
-export function AdminProvider({ children, service = defaultAdminService }: { children: ReactNode; service?: AdminService }) {
-  const [data, setData] = useState<AdminData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const request = useRef(0);
-
-  const refresh = useCallback(async () => {
-    const version = ++request.current;
-    setLoading(true);
-    setError('');
-    try {
-      const result = await service.load();
-      if (version === request.current) setData(result);
-    } catch (failure) {
-      if (version === request.current) {
-        setError(failure instanceof Error ? failure.message : 'Không thể tải dữ liệu.');
-        setData(null);
-      }
-    } finally {
-      if (version === request.current) setLoading(false);
-    }
-  }, [service]);
-
-  const refreshSilent = useCallback(async () => {
-    const version = ++request.current;
-    try {
-      const result = await service.load();
-      if (version === request.current) setData(result);
-    } catch {
-      /* Keep current data intact during background polling. */
-    }
-  }, [service]);
-
-  useEffect(() => {
-    void refresh();
-    return () => {
-      request.current++;
-    };
-  }, [refresh]);
-
-  useEffect(() => {
-    const isLiveApi = service === defaultAdminService && import.meta.env.VITE_DEMO !== 'true' && Boolean(getApiBaseUrl());
-    if (!isLiveApi || typeof window === 'undefined' || typeof document === 'undefined') return;
-    const onVisible = () => {
-      if (!document.hidden) void refreshSilent();
-    };
-    const timer = window.setInterval(onVisible, LIVE_POLL_INTERVAL_MS);
-    window.addEventListener('focus', onVisible);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', onVisible);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [service, refreshSilent]);
-
+export function AdminProvider({ children, service: supplied }: { children: ReactNode; service?: AdminService }) {
+  const service = useMemo(
+    () => supplied ?? (getApiBaseUrl() ? createAdminApiService() : adminService),
+    [supplied],
+  );
+  const { data, loading, error, refresh } = useDashboardData(service, !supplied && Boolean(getApiBaseUrl()));
   return (
     <AdminContext.Provider
       value={{

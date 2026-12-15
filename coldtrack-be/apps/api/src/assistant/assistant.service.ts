@@ -7,9 +7,13 @@ import { DATABASE, type Database } from '../../../../libs/database/database.modu
 import type { DB } from '../../../../libs/database/schema.js';
 import { resolveEffectiveConnectionState } from '../../../../libs/device-connection.js';
 import { extractDoorSensorInfo, formatDoorSensorStatusVi } from '../../../../libs/door-sensor.js';
+import { answerFleetQuery, hasCurrentSample } from './fleet-query.js';
+import { expandCargoReply, temperatureAdvice } from './cargo-temperature.js';
 import type { VoiceQueryDto } from './assistant.dto.js';
 import {
   classifyIntent,
+  deviceReferences,
+  normalizeVietnamese,
   evaluateRolePolicy,
   evaluateTemperatureStatus,
   formatAlertTypeVi,
@@ -212,7 +216,7 @@ export class AssistantService {
           this.getTripDoorSummary(tx, active.device_id, active.trip_id, active.departed_at),
         ]);
 
-        const activeConfig = configs.find(c => c.status !== 'superseded') ?? null;
+        const activeConfig = configs.find(c => ['approved', 'sent', 'applied'].includes(c.status)) ?? null;
         const targetMin = toNum(activeConfig?.target_min) ?? toNum(active.shipment_temp_min) ?? -20;
         const targetMax = toNum(activeConfig?.target_max) ?? toNum(active.shipment_temp_max) ?? -18;
         const currentTemp = toNum(active.temperature_c);
@@ -423,7 +427,7 @@ export class AssistantService {
           .selectFrom('temperature_config_versions')
           .select(['trip_id', 'config_version_no', 'status', 'target_min', 'target_max'])
           .where('trip_id', 'in', tripIds)
-          .where('status', '!=', 'superseded')
+          .where('status', 'in', ['approved', 'sent', 'applied'])
           .orderBy('config_version_no', 'desc')
           .execute();
         for (const c of configs) {
@@ -491,8 +495,12 @@ export class AssistantService {
       throw new ApiError('FORBIDDEN');
     }
 
-    const classified = await classifyIntent(body.text, this.envMap());
-    const policy = evaluateRolePolicy(role, classified.intent);
+    const classified = await classifyIntent(expandCargoReply(body.text, body.context_cargo), this.envMap());
+    const codes = deviceReferences(body.text);
+    const fleetRequest = /\b(tat ca cac xe|toan doi|bien so xe|xe nao|thiet bi nao)\b/.test(normalizeVietnamese(body.text));
+    const crossScope = role !== 'admin' && (fleetRequest || Boolean(body.context_device_code) || codes.length > 1 ||
+      (role === 'customer' && codes.length > 0));
+    const policy = evaluateRolePolicy(role, crossScope ? 'forbidden_other_data' : classified.intent);
 
     return asService(this.db, async tx => {
       if (!policy.allowed) {
@@ -517,13 +525,15 @@ export class AssistantService {
         };
       }
 
-      const result = await this.executeScopedQuery(tx, principal, role, classified.intent, classified.noteText, body);
+      const advice = classified.intent === 'recommend_temperature' ? temperatureAdvice(classified.cargo) : null;
+      const result = advice ?? await this.executeScopedQuery(tx, principal, role, classified.intent, classified.noteText, body);
 
       await this.audit(tx, principal.userId, body.trip_id ?? body.shipment_id ?? principal.userId, {
         role,
         intent: classified.intent,
         classifier: classified.classifier,
         allowed: result.allowed,
+        ...(advice && classified.cargo ? { cargo: classified.cargo } : {}),
       });
 
       return {
@@ -532,7 +542,7 @@ export class AssistantService {
         scope_label: roleScopeLabel(role),
         intent: classified.intent,
         classifier: classified.classifier,
-        suggestions: roleSuggestions(role),
+        suggestions: advice?.suggestions ?? roleSuggestions(role),
       };
     });
   }
@@ -548,21 +558,23 @@ export class AssistantService {
     allowed: boolean;
     display_text: string;
     spoken_text: string;
+    context_device_code?: string | null;
     pending_action: { type: string; label: string; payload: Record<string, unknown> } | null;
   }> {
     if (intent === 'help_capabilities') {
+      const example = ' Bạn cũng có thể hỏi “Tôm đông lạnh nên để bao nhiêu độ?”.';
       if (role === 'driver') {
         const msg =
-          'Tôi hỗ trợ đọc nhiệt độ, cửa thùng, máy lạnh, phiên bản ngưỡng, cảnh báo và ghi chú cho chuyến xe đang phân công cho bạn.';
+          'Tôi hỗ trợ đọc nhiệt độ, cửa thùng, máy lạnh, phiên bản ngưỡng, cảnh báo và ghi chú cho chuyến xe đang phân công cho bạn.' + example;
         return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
       }
       if (role === 'customer') {
         const msg =
-          'Tôi hỗ trợ tra cứu trạng thái, nhiệt độ, dải yêu cầu và cảnh báo của các lô hàng thuộc tài khoản của bạn.';
+          'Tôi hỗ trợ tra cứu trạng thái, nhiệt độ, dải yêu cầu và cảnh báo của các lô hàng thuộc tài khoản của bạn.' + example;
         return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
       }
       const msg =
-        'Tôi hỗ trợ tra cứu nhanh số chuyến đang vận chuyển, cảnh báo đang mở và trạng thái phiên bản ngưỡng. Việc đổi ngưỡng thực hiện trực tiếp trên màn hình xác nhận.';
+        'Tôi hỗ trợ tra cứu chuyến xe, cảnh báo và phiên bản ngưỡng.' + example;
       return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
     }
 
@@ -579,6 +591,7 @@ export class AssistantService {
           't.version as trip_version',
           't.departed_at',
           't.device_id',
+          'dls.last_fresh_sample_at',
           's.product_type',
           's.temp_min',
           's.temp_max',
@@ -597,10 +610,11 @@ export class AssistantService {
         .where('t.driver_id', '=', principal.userId)
         .where('s.deleted_at', 'is', null);
 
+      if (body.shipment_id) tripQuery = tripQuery.where('s.id', '=', body.shipment_id);
       if (body.trip_id) {
         tripQuery = tripQuery.where('t.id', '=', body.trip_id);
       } else {
-        tripQuery = tripQuery.where('t.status', 'in', ['in_transit', 'scheduled']).orderBy('t.created_at', 'desc');
+        tripQuery = tripQuery.where('t.status', 'in', ['in_transit', 'scheduled']).orderBy('t.status').orderBy('t.created_at', 'desc');
       }
 
       const trip = await tripQuery.executeTakeFirst();
@@ -611,20 +625,26 @@ export class AssistantService {
         return { allowed: !body.trip_id, display_text: msg, spoken_text: msg, pending_action: null };
       }
 
+      const [reference] = deviceReferences(body.text);
+      if (reference && reference !== trip.device_code.toUpperCase().replace(/[ .-]/g, '')) {
+        const msg = 'Bạn chỉ được tra cứu thiết bị của chuyến xe được phân công.';
+        return { allowed: false, display_text: msg, spoken_text: msg, pending_action: null };
+      }
       const cfg = await tx
         .selectFrom('temperature_config_versions')
         .select(['config_version_no', 'status', 'target_min', 'target_max'])
         .where('trip_id', '=', trip.trip_id)
-        .where('status', '!=', 'superseded')
+        .where('status', 'in', ['approved', 'sent', 'applied'])
         .orderBy('config_version_no', 'desc')
         .executeTakeFirst();
 
       const min = toNum(cfg?.target_min) ?? toNum(trip.temp_min) ?? -20;
       const max = toNum(cfg?.target_max) ?? toNum(trip.temp_max) ?? -18;
-      const temp = toNum(trip.temperature_c);
+      const fresh = hasCurrentSample(trip);
+      const temp = fresh ? toNum(trip.temperature_c) : null;
       const code = shortCode('CT-2026', trip.shipment_id);
 
-      if (intent === 'check_temperature') {
+      if (intent === 'check_temperature' || intent === 'check_excursions' || intent === 'check_device_status') {
         if (temp === null) {
           const msg = `Chuyến ${code} chưa có dữ liệu nhiệt độ mới từ thiết bị ${trip.device_code}.`;
           return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
@@ -638,7 +658,11 @@ export class AssistantService {
         };
       }
 
-      if (intent === 'check_door_and_cooling') {
+      if (intent === 'check_door_and_cooling' || intent === 'check_offline') {
+        if (!fresh) {
+          const msg = `Thiết bị ${trip.device_code} mất kết nối hoặc chưa có dữ liệu cảm biến mới.`;
+          return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
+        }
         const doorSummary = await this.getTripDoorSummary(tx, trip.device_id, trip.trip_id, trip.departed_at);
         const doorText = trip.door_open === true ? 'đang mở' : trip.door_open === false ? 'đã đóng' : 'chưa rõ';
         const modeText = trip.control_mode === 'manual_off' ? 'tắt thủ công' : 'tự động';
@@ -653,7 +677,8 @@ export class AssistantService {
         const sensorText = formatDoorSensorStatusVi(doorSummary.door_sensor_status);
         const distText =
           doorSummary.door_distance_cm !== null ? ` (${doorSummary.door_distance_cm.toFixed(1).replace('.', ',')} cm)` : '';
-        const msg = `Thiết bị ${trip.device_code} đang ${connText}. Cửa thùng ${doorText} (mở ${doorSummary.door_open_count} lần, đóng ${doorSummary.door_close_count} lần), cảm biến siêu âm ${sensorText}${distText}, chế độ máy lạnh ${modeText}.`;
+        const humidity = trip.humidity_pct === null ? 'chưa rõ' : Number(trip.humidity_pct).toLocaleString('vi-VN') + '%';
+        const msg = `Thiết bị ${trip.device_code} đang ${connText}. Độ ẩm ${humidity}. Cửa thùng ${doorText} (mở ${doorSummary.door_open_count} lần, đóng ${doorSummary.door_close_count} lần), cảm biến siêu âm ${sensorText}${distText}, chế độ máy lạnh ${modeText}.`;
         return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
       }
 
@@ -696,7 +721,11 @@ export class AssistantService {
       }
 
       if (intent === 'add_trip_note') {
-        const note = noteText || 'Kiểm tra ổn định trên tuyến';
+        if (!noteText) {
+          const msg = 'Hãy nhập nội dung cần ghi chú cho chuyến xe.';
+          return { allowed: false, display_text: msg, spoken_text: msg, pending_action: null };
+        }
+        const note = noteText;
         return {
           allowed: true,
           display_text: `Chuẩn bị lưu ghi chú cho chuyến ${code}: "${note}". Nhấn xác nhận để lưu.`,
@@ -748,7 +777,9 @@ export class AssistantService {
       const trip = await tx
         .selectFrom('trips as t')
         .leftJoin('device_latest_state as dls', 'dls.device_id', 't.device_id')
-        .select(['t.id as trip_id', 't.status', 'dls.temperature_c'])
+        .innerJoin('devices as d', 'd.id', 't.device_id')
+        .select(['t.id as trip_id', 't.status', 'dls.temperature_c', 'dls.connection_state',
+          'dls.last_received_at', 'dls.last_fresh_sample_at', 'd.is_simulated'])
         .where('t.shipment_id', '=', target.id)
         .orderBy('t.created_at', 'desc')
         .executeTakeFirst();
@@ -771,8 +802,8 @@ export class AssistantService {
         return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
       }
 
-      if (intent === 'check_temperature') {
-        const temp = trip?.status === 'in_transit' ? toNum(trip.temperature_c) : null;
+      if (intent === 'check_temperature' || intent === 'check_excursions') {
+        const temp = trip?.status === 'in_transit' && hasCurrentSample(trip) ? toNum(trip.temperature_c) : null;
         if (temp === null) {
           const msg = `Lô hàng ${code} đang ở trạng thái ${formatShipmentStatusVi(target.status)}, chưa có số liệu nhiệt độ trực tiếp.`;
           return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
@@ -790,18 +821,6 @@ export class AssistantService {
       return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
     }
 
-    // Admin
-    const activeTrips = await tx
-      .selectFrom('trips')
-      .select(['id', 'status'])
-      .where('status', 'in', ['in_transit', 'scheduled'])
-      .execute();
-    const openAlerts = await tx
-      .selectFrom('alerts')
-      .select(['id'])
-      .where('status', 'in', ['open', 'acknowledged'])
-      .execute();
-    const msg = `Hệ thống hiện có ${activeTrips.length} chuyến đang vận chuyển hoặc chờ xuất phát và ${openAlerts.length} cảnh báo đang mở.`;
-    return { allowed: true, display_text: msg, spoken_text: msg, pending_action: null };
+    return answerFleetQuery(tx, intent, body);
   }
 }

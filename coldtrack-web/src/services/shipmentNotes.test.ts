@@ -4,6 +4,18 @@ import { formatShipmentCode } from './shipmentCode';
 import { parseWarehouseNotes, resolveShipmentWeightKg } from './shipmentNotes';
 
 describe('parseWarehouseNotes', () => {
+  it('reads optional shipment pins without mixing them with the customer note', () => {
+    const raw = 'Tuyến: Chợ Bến Thành -> Bến xe Miền Đông | Tọa độ lấy: 10.772530, 106.698037 | Tọa độ giao: 10.814942, 106.710701 | Ghi chú: Gọi trước';
+    expect(parseWarehouseNotes(raw)).toEqual({
+      diemLay: 'Chợ Bến Thành',
+      diemGiao: 'Bến xe Miền Đông',
+      pins: { pickup: { lat: 10.77253, lng: 106.698037 }, delivery: { lat: 10.814942, lng: 106.710701 } },
+      ghiChu: 'Gọi trước',
+    });
+    expect(parseWarehouseNotes('Tọa độ lấy: 101, 50').pins).toBeUndefined();
+    expect(parseWarehouseNotes('Ghi chú: Liên hệ | Tọa độ lấy: 10, 106')).toEqual({ ghiChu: 'Liên hệ | Tọa độ lấy: 10, 106' });
+  });
+
   it('parses structured warehouse_notes created by customerApiService', () => {
     const raw =
       'Tuyến: Kho lạnh KCN Sóng Thần 1, Dĩ An, Bình Dương -> Kho lạnh Tân Tạo, Bình Tân, TP.HCM | Khối lượng: 1000 kg | Đóng gói: Pallet quấn màng co cách nhiệt | Khởi hành dự kiến: 2026-12-11 19:41';

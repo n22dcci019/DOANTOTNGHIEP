@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../auth/supabase';
+import { apiRequest, getApiAccessToken, getApiBaseUrl } from './apiClient';
 
 export interface LiveDeviceSummary {
   id: string;
@@ -53,7 +53,15 @@ export function resolveEffectiveConnectionState(input: {
   return nowMs - latestActivityMs > timeoutMs ? 'offline' : 'online';
 }
 
+interface ActiveDeviceTrip {
+  id: string;
+  product_type: string;
+  target_min: number;
+  target_max: number;
+}
+
 export interface LiveDeviceLatestState {
+  active_trip?: ActiveDeviceTrip | null;
   device_id: string;
   temperature_c: number | null;
   humidity_pct: number | null;
@@ -64,6 +72,7 @@ export interface LiveDeviceLatestState {
   door_distance_cm?: number | null;
   door_threshold_cm?: number | null;
   gps_fix: boolean;
+  gps_status?: string | null;
   lat: number | null;
   lng: number | null;
   connection_state: 'online' | 'offline' | null;
@@ -157,6 +166,7 @@ export interface DeviceRelayCommandHistoryItem {
 }
 
 export interface DeviceTemperatureConfigInput {
+  trip_id?: string | null;
   target_min: number;
   target_max: number;
 }
@@ -173,7 +183,15 @@ export interface DeviceTemperatureConfigResponse {
   expires_at: string;
 }
 
+export interface DispatchCall {
+  call_id: string | null;
+  state: string;
+  active: boolean;
+}
+
 export interface DevicesApiClient {
+  startDispatchCall?(deviceId: string, signal?: AbortSignal): Promise<DispatchCall>;
+  getDispatchCall?(deviceId: string, signal?: AbortSignal): Promise<DispatchCall>;
   hasSession(): Promise<boolean>;
   listDevices(signal?: AbortSignal): Promise<LiveDeviceSummary[]>;
   getLatestState(deviceId: string, signal?: AbortSignal): Promise<LiveDeviceLatestState>;
@@ -218,6 +236,16 @@ export function toNullableNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function normalizeActiveTrip(value: unknown): ActiveDeviceTrip | null {
+  if (!value || typeof value !== 'object') return null;
+  const trip = value as Record<string, unknown>;
+  const min = toNullableNumber(trip.target_min);
+  const max = toNullableNumber(trip.target_max);
+  if (typeof trip.id !== 'string' || typeof trip.product_type !== 'string' ||
+      min === null || max === null || min >= max) return null;
+  return { id: trip.id, product_type: trip.product_type, target_min: min, target_max: max };
+}
+
 function normalizeLatestState(raw: Record<string, unknown>): LiveDeviceLatestState {
   const lastReceivedAt = typeof raw.last_received_at === 'string' ? raw.last_received_at : null;
   const updatedAt = typeof raw.updated_at === 'string' ? raw.updated_at : null;
@@ -234,7 +262,8 @@ function normalizeLatestState(raw: Record<string, unknown>): LiveDeviceLatestSta
     door_sensor_status: typeof raw.door_sensor_status === 'string' ? raw.door_sensor_status : null,
     door_distance_cm: toNullableNumber(raw.door_distance_cm),
     door_threshold_cm: toNullableNumber(raw.door_threshold_cm),
-    gps_fix: Boolean(raw.gps_fix),
+    gps_fix: raw.gps_fix === true,
+    gps_status: typeof raw.gps_status === 'string' ? raw.gps_status : null,
     lat: toNullableNumber(raw.lat),
     lng: toNullableNumber(raw.lng),
     connection_state: resolveEffectiveConnectionState({
@@ -248,6 +277,7 @@ function normalizeLatestState(raw: Record<string, unknown>): LiveDeviceLatestSta
     relay_state: raw.relay_state === 'on' || raw.relay_state === 'off' ? raw.relay_state : null,
     control_mode: raw.control_mode === 'auto' || raw.control_mode === 'manual' ? raw.control_mode : null,
     config_version_no: toNullableNumber(raw.config_version_no),
+    active_trip: normalizeActiveTrip(raw.active_trip),
     target_min: toNullableNumber(raw.target_min),
     target_max: toNullableNumber(raw.target_max),
     manual_expires_at: typeof raw.manual_expires_at === 'string' ? raw.manual_expires_at : null,
@@ -288,25 +318,10 @@ export function pickPreferredDevice(devices: LiveDeviceSummary[]): LiveDeviceSum
   );
 }
 
-function getApiBase(): string {
-  return import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') ?? '';
-}
-
-async function getAccessToken(): Promise<string | null> {
-  if (!getApiBase()) return null;
-  try {
-    const { data, error } = await getSupabaseClient().auth.getSession();
-    if (error || !data.session?.access_token) return null;
-    return data.session.access_token;
-  } catch {
-    return null;
-  }
-}
-
 async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const base = getApiBase();
+  const base = getApiBaseUrl();
   if (!base) throw new Error('Chưa cấu hình VITE_API_URL.');
-  const token = await getAccessToken();
+  const token = await getApiAccessToken();
   if (!token) throw new Error('Phiên đăng nhập chưa sẵn sàng để gọi API.');
 
   const response = await fetch(`${base}${path}`, {
@@ -320,8 +335,16 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 export const devicesApi: DevicesApiClient = {
+  startDispatchCall(deviceId, signal) {
+    return apiRequest<DispatchCall>(`/api/v1/devices/${encodeURIComponent(deviceId)}/dispatch-call`, {
+      method: 'POST', body: {}, signal,
+    });
+  },
+  getDispatchCall(deviceId, signal) {
+    return apiRequest<DispatchCall>(`/api/v1/devices/${encodeURIComponent(deviceId)}/dispatch-call`, { signal });
+  },
   async hasSession() {
-    return (await getAccessToken()) !== null;
+    return (await getApiAccessToken()) !== null;
   },
   async listDevices(signal) {
     const items = await fetchJson<LiveDeviceSummary[]>('/api/v1/devices', signal);
@@ -352,9 +375,9 @@ export const devicesApi: DevicesApiClient = {
     };
   },
   async sendRelayCommand(deviceId, input, signal) {
-    const base = getApiBase();
+    const base = getApiBaseUrl();
     if (!base) throw new Error('Chưa cấu hình VITE_API_URL.');
-    const token = await getAccessToken();
+    const token = await getApiAccessToken();
     if (!token) throw new Error('Phiên đăng nhập chưa sẵn sàng để gọi API.');
 
     const response = await fetch(`${base}/api/v1/devices/${encodeURIComponent(deviceId)}/relay-commands`, {
@@ -375,9 +398,9 @@ export const devicesApi: DevicesApiClient = {
     return (await response.json()) as RelayCommandResponse;
   },
   async sendTemperatureConfig(deviceId, input, signal) {
-    const base = getApiBase();
+    const base = getApiBaseUrl();
     if (!base) throw new Error('Chưa cấu hình VITE_API_URL.');
-    const token = await getAccessToken();
+    const token = await getApiAccessToken();
     if (!token) throw new Error('Phiên đăng nhập chưa sẵn sàng để gọi API.');
 
     const response = await fetch(`${base}/api/v1/devices/${encodeURIComponent(deviceId)}/temperature-configs`, {
@@ -395,7 +418,7 @@ export const devicesApi: DevicesApiClient = {
     }
     if (response.status === 401) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     if (response.status === 403) throw new Error('Tài khoản hiện tại không có quyền chỉnh ngưỡng nhiệt thiết bị.');
-    if (response.status === 409) throw new Error('Đang có lệnh khác chờ thiết bị xử lý. Vui lòng thử lại sau giây lát.');
+    if (response.status === 409) throw new Error('Chuyến xe đã thay đổi hoặc thiết bị đang xử lý lệnh khác. Hãy làm mới trước khi gửi lại.');
     if (response.status === 422) throw new Error('Thiết bị hiện không ở trạng thái sẵn sàng nhận ngưỡng nhiệt.');
     if (!response.ok) throw new Error(`Không thể gửi ngưỡng nhiệt xuống thiết bị (HTTP ${response.status}).`);
     return (await response.json()) as DeviceTemperatureConfigResponse;

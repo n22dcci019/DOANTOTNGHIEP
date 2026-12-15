@@ -19,7 +19,11 @@ type Transport = {
 
 // Each attempt owns a clean connection. A failed/expired attempt cannot remain
 // in an MQTT reconnect queue and publish later, after its immutable deadline.
-export async function publishCommand(transport: Transport, command: Command) {
+export async function publishCommand(
+  transport: Transport,
+  command: Pick<Command, 'device_code' | 'payload' | 'expires_at'>,
+  stillValid?: () => Promise<boolean>,
+) {
   const remaining = command.expires_at.getTime() - Date.now();
   if (remaining <= 0) throw new Error('expired');
   const client = connect(transport.url, {
@@ -37,14 +41,25 @@ export async function publishCommand(transport: Transport, command: Command) {
   });
   try {
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('publish_timeout')), Math.min(transport.publishTimeout ?? 2000, remaining));
-      const done = (error?: Error | null) => { clearTimeout(timer); if (error) reject(error); else resolve(); };
+      let finished = false;
+      const timer = setTimeout(() => done(new Error('publish_timeout')), Math.min(transport.publishTimeout ?? 2000, remaining));
+      const done = (error?: Error | null) => {
+        finished = true;
+        clearTimeout(timer);
+        if (error) reject(error);
+        else resolve();
+      };
       client.once('error', done);
       client.once('close', () => done(new Error('disconnected')));
-      client.once('connect', () => {
-        if (Date.now() >= command.expires_at.getTime()) return done(new Error('expired'));
-        client.publish(`devices/${command.device_code}/commands`, JSON.stringify(command.payload),
-          { qos: 1, retain: false }, error => done(error));
+      client.once('connect', async () => {
+        try {
+          if (stillValid && !await stillValid()) return done(new Error('cancelled'));
+          if (finished || Date.now() >= command.expires_at.getTime()) return done(new Error('expired'));
+          client.publish(`devices/${command.device_code}/commands`, JSON.stringify(command.payload),
+            { qos: 1, retain: false }, error => done(error));
+        } catch (error) {
+          done(error instanceof Error ? error : new Error('publish_failed'));
+        }
       });
     });
   } finally { await client.endAsync(true); }

@@ -20,7 +20,10 @@ function DriverManagement({ data }: { data: AdminData }) {
   const [type, setType] = useState(''); const [description, setDescription] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [notice, setNotice] = useState('');
-  const rows = data.drivers.filter(driver => `${driver.name} ${driver.phone}`.toLowerCase().includes(query.toLowerCase()));
+  const search = query.trim().toLowerCase();
+  const rows = data.drivers.filter(driver =>
+    `${driver.name} ${driver.phone} ${driver.email ?? ''}`.toLowerCase().includes(search),
+  );
   const driver = data.drivers.find(item => item.id === selected);
   const trip = driver && data.shipments.find(item => item.maTaiXe === (driver.userId ?? driver.id) && item.trangThai === 'Đang vận chuyển');
   const point = trip ? data.telemetry[trip.ma]?.at(-1) : undefined;
@@ -33,15 +36,18 @@ function DriverManagement({ data }: { data: AdminData }) {
   };
   const openModal = (value: 'finish' | 'incident') => { setModal(value); setReason(''); setType(''); setDescription(''); setErrors({}); setError(undefined); };
   return <><PageHeading title="Quản lý tài xế" subtitle="Theo dõi chuyến được phân công, kiểm tra cảm biến và xử lý vận hành." />
-    <Message success>{notice}</Message><SearchBox value={query} onChange={setQuery} placeholder="Tìm tên hoặc số điện thoại tài xế…" />
+    <Message success>{notice}</Message><SearchBox value={query} onChange={setQuery} placeholder="Tìm tên, số điện thoại hoặc email…" />
     <DataTable title="Danh sách tài xế" data={rows} rowKey={item => item.id} pageSize={data.pageSize} filterKey={query} columns={[
-      { key: 'name', header: 'Tài xế' }, { key: 'phone', header: 'Điện thoại', render: item => <a href={`tel:${item.phone}`}>{item.phone}</a> },
-      { key: 'available', header: 'Trạng thái', render: item => <Status label={item.available ? 'Rảnh' : 'Đang hoạt động'} /> },
-      { key: 'action', header: 'Chuyến hiện tại', render: item => <button className="admin-secondary" aria-pressed={selected === item.id} onClick={() => {
+      { key: 'name', header: 'Tài xế', render: item => (
+        <span className="inline-block max-w-72 truncate align-middle" title={item.name}>{item.name}</span>
+      ) },
+      { key: 'phone', header: 'Điện thoại', render: item => item.phone ? <a href={`tel:${item.phone}`}>{item.phone}</a> : '—' },
+      { key: 'available', header: 'Trạng thái', render: item => <Status label={item.statusLabel ?? (item.available ? 'Rảnh' : 'Đang hoạt động')} /> },
+      { key: 'action', header: 'Chuyến hiện tại', render: item => <button className="admin-secondary" aria-label={`Xem chuyến · ${item.name}`} aria-pressed={selected === item.id} onClick={() => {
         setSelected(item.id); setErrors({}); setError(undefined); setNotice(''); setReason('');
         const current = data.shipments.find(record => record.maTaiXe === (item.userId ?? item.id) && record.trangThai === 'Đang vận chuyển');
         setMin(String(current?.daiNhietMin ?? '')); setMax(String(current?.daiNhietMax ?? ''));
-      }}>Xem chuyến · {item.name}</button> },
+      }}>Xem chuyến</button> },
     ]} />
     {driver && <section aria-label={`Chuyến của ${driver.name}`} className="admin-stack" style={{ marginTop: 24 }}>
       <PageHeading title={`Chuyến hiện tại · ${driver.name}`} subtitle="Điều phối quản lý chuyến và ghi nhận thay đổi." actions={trip && <><button className="admin-secondary" onClick={() => openModal('incident')}><AlertTriangle size={16} />Báo sự cố</button><button className="admin-secondary" onClick={() => openModal('finish')}><CheckCircle2 size={16} />Hoàn thành chặng</button></>} />

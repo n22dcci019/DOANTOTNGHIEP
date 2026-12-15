@@ -23,7 +23,7 @@ export interface DriverRepository {
 export type DriverSource = { load: () => Promise<AdminData>; setDemoState?: (state: DemoState) => void } & DriverRepository;
 export interface DriverService {
   setTemperature(tripId: string, target: number): Promise<void>;
-  load(): Promise<DriverData>;
+  load(signal?: AbortSignal): Promise<DriverData>;
   requestAdjustment(tripId: string, input: AdjustmentInput): Promise<void>;
   reportIncident(tripId: string, input: IncidentInput): Promise<void>;
   acknowledgeAlert(tripId: string, alertId: string, note: string): Promise<void>;

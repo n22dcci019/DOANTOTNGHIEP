@@ -4,11 +4,45 @@ import type { ApiRequest } from '../../../../libs/api/errors.js';
 import { Idempotent } from '../../../../libs/api/idempotency.js';
 import { DatabaseModule } from '../../../../libs/database/database.module.js';
 import { DeviceRelayCommandDto, DevicesQueryDto, DeviceTelemetryQueryDto, DeviceTemperatureConfigDto } from './devices.dto.js';
+import { NetworkService } from './network.service.js';
+import { DispatchCallService } from './dispatch-call.service.js';
 import { DevicesService } from './devices.service.js';
 
 @Controller('devices')
 class DevicesController {
-  constructor(private readonly devices: DevicesService) {}
+  constructor(
+    private readonly devices: DevicesService,
+    private readonly network: NetworkService,
+    private readonly dispatch: DispatchCallService,
+  ) {}
+
+  @Post(':id/dispatch-call')
+  @HttpCode(202)
+  @RequirePermission('devices.manage')
+  @Idempotent()
+  callDispatcher(@Req() req: ApiRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.dispatch.start(req.principal!, id);
+  }
+
+  @Get(':id/dispatch-call')
+  @RequirePermission('devices.manage')
+  dispatchStatus(@Req() req: ApiRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.dispatch.latest(req.principal!, id);
+  }
+
+  @Get(':id/network')
+  @RequirePermission('devices.read')
+  networkState(@Req() req: ApiRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.network.read(req.principal!, id);
+  }
+
+  @Post(':id/network-commands')
+  @HttpCode(202)
+  @RequirePermission('devices.manage')
+  @Idempotent()
+  networkCommand(@Req() req: ApiRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.network.enqueue(req.principal!, id, body);
+  }
 
   @Get()
   @RequirePermission('devices.read')
@@ -66,6 +100,6 @@ class DevicesController {
 @Module({
   imports: [DatabaseModule],
   controllers: [DevicesController],
-  providers: [DevicesService],
+  providers: [DevicesService, NetworkService, DispatchCallService],
 })
 export class DevicesModule {}

@@ -1,13 +1,13 @@
 ﻿// @vitest-environment jsdom
-import { useEffect } from 'react';
-import type { ReactNode } from 'react';
+import { demoSession } from '../../auth/demoSession.fixture';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from '../../auth/AuthContext';
+import { AuthProvider } from '../../auth/AuthContext';
 import { CustomerProvider } from '../../services/CustomerContext';
 import { createMockAdminService } from '../../services/adminService';
 import { createCustomerService } from '../../services/customerService';
+import * as mobileApi from '../../services/mobileApi';
 import { AppLayout } from '../../components/layout/AppLayout';
 import { CustomerShipmentsPage } from './CustomerShipmentsPage';
 import { CreateShipmentPage } from './CreateShipmentPage';
@@ -17,11 +17,11 @@ import { MOCK_USERS } from '../../mock/data';
 import { AUTH_MOCK } from '../../mock/auth';
 import { App } from '../../App';
 configure({ asyncUtilTimeout: 4000 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-function Identity({ children }: { children: ReactNode }) { const { setUser } = useAuth(); useEffect(() => { setUser(MOCK_USERS.khachHang); }, []); return children; }
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 function setup(path: string, scenario: 'data' | 'empty' | 'error' = 'data') {
   const source = createMockAdminService({ demo: true, delayMs: 0 }); const service = createCustomerService(MOCK_USERS.khachHang, source, { demo: true }); service.setDemoState!(scenario);
-  render(<AuthProvider><Identity><CustomerProvider service={service}><MemoryRouter initialEntries={[path]}><Routes><Route path="/kh" element={<AppLayout />}><Route index element={<Navigate to="/kh/lo-hang" replace />} /><Route path="lo-hang" element={<CustomerShipmentsPage />} /><Route path="tao-lo-hang" element={<CreateShipmentPage />} /><Route path="tao-lo-hang/xem-lai" element={<CreateShipmentPage preview />} /><Route path="lich-su" element={<CustomerHistoryPage />} /><Route path="cai-dat" element={<CustomerSettingsPage />} /></Route></Routes></MemoryRouter></CustomerProvider></Identity></AuthProvider>);
+  demoSession(MOCK_USERS.khachHang);
+  render(<AuthProvider><CustomerProvider service={service}><MemoryRouter initialEntries={[path]}><Routes><Route path="/kh" element={<AppLayout />}><Route index element={<Navigate to="/kh/lo-hang" replace />} /><Route path="lo-hang" element={<CustomerShipmentsPage />} /><Route path="tao-lo-hang" element={<CreateShipmentPage />} /><Route path="tao-lo-hang/xem-lai" element={<CreateShipmentPage preview />} /><Route path="lich-su" element={<CustomerHistoryPage />} /><Route path="cai-dat" element={<CustomerSettingsPage />} /></Route></Routes></MemoryRouter></CustomerProvider></AuthProvider>);
   return { source, service };
 }
 const change = (name: RegExp, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
@@ -44,11 +44,51 @@ describe('B3 customer UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu tạo lô hàng' }));
     expect(screen.getByText('Vui lòng chọn điểm lấy hàng.')).toBeTruthy(); expect(screen.getByText('Dung sai phải là số dương.')).toBeTruthy(); expect(create).not.toHaveBeenCalled();
   });
+  it('fills cargo, target and tolerance from the chatbot without submitting the shipment', async () => {
+    const { service } = setup('/kh/tao-lo-hang');
+    const create = vi.spyOn(service, 'createShipment');
+    vi.spyOn(mobileApi, 'sendVoiceQuery').mockResolvedValue({
+      allowed: true, role_code: 'customer', scope_label: 'Khách hàng', classifier: 'local_fallback',
+      intent: 'recommend_temperature', display_text: 'Sữa thanh trùng từ 2 đến 4 °C',
+      spoken_text: 'Sữa thanh trùng', suggestions: [],
+      temperature_recommendation: { product_id: 'pasteurized-milk', label: 'Sữa thanh trùng', min: 2, max: 4 },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Hỏi AI về nhiệt độ' }));
+    fireEvent.change(screen.getByLabelText('Nhập câu hỏi nghiệp vụ'), { target: { value: 'Sữa thanh trùng' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Điền loại hàng và nhiệt độ' }));
+    expect((screen.getByLabelText(/^Loại hàng hóa/) as HTMLSelectElement).value).toBe('pasteurized-milk');
+    expect((screen.getByLabelText(/^Nhiệt độ mục tiêu/) as HTMLInputElement).value).toBe('3');
+    expect((screen.getByLabelText(/^Dung sai/) as HTMLInputElement).value).toBe('1');
+    expect(screen.queryByText('Vui lòng chọn điểm lấy hàng.')).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('fills defaults for selected product, permits edits and prevents invalid tolerance', async () => {
     setup('/kh/tao-lo-hang'); await screen.findByLabelText(/^Loại hàng hóa/); change(/^Loại hàng hóa/, 'ice-cream');
     expect((screen.getByLabelText(/^Nhiệt độ mục tiêu/) as HTMLInputElement).value).toBe('-22'); expect((screen.getByLabelText(/^Dung sai/) as HTMLInputElement).value).toBe('2');
     change(/^Nhiệt độ mục tiêu/, '-21'); expect((screen.getByLabelText(/^Nhiệt độ mục tiêu/) as HTMLInputElement).value).toBe('-21');
     fillValid(); change(/^Dung sai/, '0'); fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu tạo lô hàng' })); expect(screen.getByText('Dung sai phải là số dương.')).toBeTruthy();
+  });
+  it('selects an address, previews the driving distance and clears the old route on edits', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    fetch.mockResolvedValueOnce(Response.json({ features: [{
+      properties: { name: 'Chợ Bến Thành', countrycode: 'VN' },
+      geometry: { coordinates: [106.698037, 10.77253] },
+    }] }));
+    fetch.mockResolvedValueOnce(Response.json({ code: 'Ok', routes: [{
+      geometry: { coordinates: [[106.698037, 10.77253], [106.71, 10.8], [106.710701, 10.814942]] },
+      distance: 6675, duration: 536,
+    }] }));
+    setup('/kh/tao-lo-hang');
+    await screen.findByLabelText(/^Điểm lấy hàng/);
+    change(/^Điểm lấy hàng/, 'Bến Thành');
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm điểm lấy hàng' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chợ Bến Thành' }));
+    change(/^Điểm giao hàng/, '10.814942, 106.710701');
+    expect(await screen.findAllByText('6,7 km · khoảng 9 phút')).toHaveLength(2);
+    change(/^Điểm giao hàng/, 'Vị trí khác');
+    expect(screen.queryByText('6,7 km · khoảng 9 phút')).toBeNull();
   });
   it('shows creation success and navigates to owned shipment list', async () => {
     setup('/kh/tao-lo-hang'); await screen.findByLabelText(/^Loại hàng hóa/); fillValid(); fireEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu tạo lô hàng' }));
@@ -70,7 +110,11 @@ describe('B3 customer UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Thông báo' })); fireEvent.click(screen.getByRole('switch', { name: 'SMS' })); fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' })); await screen.findByText('Đã lưu cài đặt thông báo.');
   });
   it('logs in through B1 and denies direct admin route access', async () => {
-    window.history.replaceState({}, '', '/login'); render(<App />); change(/^Email hoặc tên đăng nhập/, MOCK_USERS.khachHang.email); change(/^Mật khẩu/, AUTH_MOCK.password); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
+    demoSession();
+    window.history.replaceState({}, '', '/login');
+    render(<App />);
+    await screen.findByRole('form');
+    change(/^Email hoặc tên đăng nhập/, MOCK_USERS.khachHang.email); change(/^Mật khẩu/, AUTH_MOCK.password); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     await screen.findByRole('heading', { name: 'Danh sách lô hàng của tôi' }); expect(window.location.pathname).toBe('/kh/lo-hang');
     window.history.pushState({}, '', '/admin'); fireEvent.popState(window); await screen.findByRole('heading', { name: 'Không có quyền truy cập' }); expect(screen.queryByRole('heading', { name: 'Tổng quan' })).toBeNull();
   });

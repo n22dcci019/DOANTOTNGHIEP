@@ -1,0 +1,100 @@
+.shipment-journey,
+.shipment-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-size: 13px;
+  color: #334155;
+}
+.shipment-stop { position: relative; }
+.shipment-stop > b {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  background: #15803d;
+  border-radius: 50%;
+  font-size: 11px;
+  color: white;
+}
+.shipment-stop.delivery > b { background: #dc2626; }
+.shipment-stop label > span { padding-left: 25px; line-height: 18px; }
+.shipment-address-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+}
+.shipment-address-row input {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  background: white;
+  font: inherit;
+}
+.shipment-address-row input[aria-invalid=true] { border-color: #dc2626; }
+.shipment-address-row input:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
+.shipment-address-row button { padding: 8px; min-height: 40px; }
+.shipment-address-row button[aria-pressed=true],
+.shipment-address-results button:hover {
+  border-color: #2563eb;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+.shipment-stop small,
+.shipment-preview small {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.45;
+  font-size: 11px;
+  color: #52647e;
+}
+.shipment-address-results {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.shipment-address-results button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: #1e40af;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #dbeafe;
+  background: #f8fafc;
+}
+.shipment-preview { gap: 6px; }
+.shipment-route-info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.5;
+  font-size: 12px;
+}
+.shipment-route-info strong,
+.shipment-route-info a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shipment-route-info strong { color: #1e3a8a; font-size: 14px; }
+.shipment-route-info button,
+.shipment-route-info a { color: #1d4ed8; font-weight: 500; }
+.shipment-plan-map {
+  width: 100%;
+  height: clamp(245px, 35vh, 350px);
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  isolation: isolate;
+  z-index: 0;
+}
+.shipment-plan-map.is-picking { cursor: crosshair; }
+@media (max-width: 520px), (min-width: 851px) and (max-width: 1080px) {
+  .shipment-address-row { grid-template-columns: 1fr 1fr; }
+  .shipment-address-row input { grid-column: 1 / -1; min-height: 42px; font-size: 16px; }
+}

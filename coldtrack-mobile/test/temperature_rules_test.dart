@@ -14,11 +14,15 @@ void main() {
   });
 
   group('validateThresholdRange', () {
-    test('enforces [-25, -15], 0.5 step, and >= 2.0 width', () {
+    test('accepts all presets and enforces limits, 0.5 step and 2.0 width', () {
+      for (final preset in temperaturePresets) {
+        expect(validateThresholdRange(preset.min, preset.max), isNull);
+        expect(trangThaiNhietDo(preset.max + 2, preset.min, preset.max), ThermalStatus.critical);
+      }
       expect(validateThresholdRange(-20.0, -18.0), isNull);
       expect(validateThresholdRange(-25.0, -15.0), isNull);
       expect(validateThresholdRange(-25.5, -18.0), isNotNull);
-      expect(validateThresholdRange(-20.0, -14.5), isNotNull);
+      expect(validateThresholdRange(22.0, 26.5), isNotNull);
       expect(validateThresholdRange(-19.0, -18.0), isNotNull);
       expect(validateThresholdRange(-20.3, -18.0), isNotNull);
     });

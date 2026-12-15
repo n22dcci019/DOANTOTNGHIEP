@@ -514,6 +514,8 @@ class PendingVoiceAction {
   }
 }
 
+typedef TemperatureRecommendation = ({double min, double max});
+
 class VoiceQueryResponse {
   VoiceQueryResponse({
     required this.allowed,
@@ -521,6 +523,9 @@ class VoiceQueryResponse {
     required this.scopeLabel,
     required this.intent,
     required this.classifier,
+    this.contextDeviceCode,
+    this.contextCargo,
+    this.temperatureRecommendation,
     required this.displayText,
     required this.spokenText,
     required this.suggestions,
@@ -532,18 +537,27 @@ class VoiceQueryResponse {
   final String scopeLabel;
   final String intent;
   final String classifier;
+  final String? contextDeviceCode;
+  final String? contextCargo;
+  final TemperatureRecommendation? temperatureRecommendation;
   final String displayText;
   final String spokenText;
   final List<String> suggestions;
   final PendingVoiceAction? pendingAction;
 
   factory VoiceQueryResponse.fromJson(Map<String, dynamic> json) {
+    final range = json['temperature_recommendation'];
+    final min = range is Map ? _toDouble(range['min']) : null;
+    final max = range is Map ? _toDouble(range['max']) : null;
     return VoiceQueryResponse(
+      temperatureRecommendation: min != null && max != null ? (min: min, max: max) : null,
       allowed: (json['allowed'] as bool?) ?? false,
       roleCode: json['role_code']?.toString() ?? '',
       scopeLabel: json['scope_label']?.toString() ?? '',
       intent: json['intent']?.toString() ?? '',
       classifier: json['classifier']?.toString() ?? 'local',
+      contextDeviceCode: json['context_device_code'] as String?,
+      contextCargo: json['context_cargo'] as String?,
       displayText: json['display_text']?.toString() ?? '',
       spokenText: json['spoken_text']?.toString() ?? '',
       suggestions: ((json['suggestions'] as List<dynamic>?) ?? const []).map((e) => e.toString()).toList(),

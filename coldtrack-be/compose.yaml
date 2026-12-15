@@ -44,6 +44,11 @@ services:
     build:
       context: .
       target: api
+    env_file:
+      - path: ./secrets/assistant.env
+        required: false
+      - path: ./secrets/network.env
+        required: false
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54322/postgres

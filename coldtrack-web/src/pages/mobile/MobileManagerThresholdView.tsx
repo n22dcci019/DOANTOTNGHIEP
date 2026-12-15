@@ -27,6 +27,7 @@ import {
   type MobileTemperatureConfigVersion,
 } from '../../services/mobileApi';
 import { MobileThermalBar } from './MobileThermalBar';
+import { TemperaturePresets } from '../../components/common/TemperaturePresets';
 
 interface MobileManagerThresholdViewProps {
   trip: MobileManagedTripItem;
@@ -39,8 +40,8 @@ export function MobileManagerThresholdView({
   issuerName,
   onBack,
 }: MobileManagerThresholdViewProps) {
-  const initialMin = Math.min(23, Math.max(-25, trip.target_min));
-  const initialMax = Math.min(25, Math.max(-23, trip.target_max));
+  const initialMin = Math.min(24, Math.max(-25, trip.target_min));
+  const initialMax = Math.min(26, Math.max(-23, trip.target_max));
   const validInit = initialMax - initialMin >= 2;
 
   const [targetMin, setTargetMin] = useState(validInit ? initialMin : -20.0);
@@ -96,12 +97,13 @@ export function MobileManagerThresholdView({
     };
   }, [loadHistory]);
 
-  const nextVersionNo =
-    history.length === 0
-      ? (trip.server_config_version_no ?? 0) + 1
-      : Math.max(...history.map(h => h.config_version_no)) + 1;
+  const nextVersionNo = Math.max(
+    deviceConfigVersionNo ?? 0,
+    trip.server_config_version_no ?? 0,
+    ...history.map(h => h.config_version_no),
+  ) + 1;
 
-  const currentActiveConfig = history.find(h => h.status !== 'superseded') ?? null;
+  const currentActiveConfig = history.find(h => ['approved', 'sent', 'applied'].includes(h.status)) ?? null;
   const serverVer = currentActiveConfig?.config_version_no ?? trip.server_config_version_no ?? null;
   const inSync = serverVer !== null && serverVer === deviceConfigVersionNo;
   const validationError = validateThresholdRange(targetMin, targetMax);
@@ -115,7 +117,7 @@ export function MobileManagerThresholdView({
 
   const stepMax = (delta: number) => {
     const next = Math.round((targetMax + delta) * 2) / 2;
-    if (next <= 25.0 && next >= targetMin + 2.0) {
+    if (next <= 26.0 && next >= targetMin + 2.0) {
       setTargetMax(next);
     }
   };
@@ -268,9 +270,22 @@ export function MobileManagerThresholdView({
               Thiết lập phiên bản mới (v{nextVersionNo})
             </div>
             <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-              Giới hạn hệ thống: -25,0°C đến +25,0°C • Bước 0,5°C • Độ rộng ≥ 2,0°C
+              Từ -25°C đến 26°C • Bước 0,5°C • Độ rộng tối thiểu 2°C
             </div>
           </div>
+
+          <TemperaturePresets
+            key={trip.trip_id}
+            product={trip.product_type}
+            tripRange={currentActiveConfig ?? trip}
+            min={targetMin}
+            max={targetMax}
+            disabled={submitting}
+            onSelect={(min, max) => {
+              setTargetMin(min);
+              setTargetMax(max);
+            }}
+          />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <label style={{ fontSize: 12, color: '#475569' }}>
@@ -278,7 +293,7 @@ export function MobileManagerThresholdView({
               <input
                 type="range"
                 min={-25}
-                max={23}
+                max={24}
                 step={0.5}
                 value={targetMin}
                 onChange={e => setTargetMin(Number(e.target.value))}
@@ -290,7 +305,7 @@ export function MobileManagerThresholdView({
               <input
                 type="range"
                 min={-23}
-                max={25}
+                max={26}
                 step={0.5}
                 value={targetMax}
                 onChange={e => setTargetMax(Number(e.target.value))}
@@ -446,7 +461,10 @@ export function MobileManagerThresholdView({
               </div>
               <ConfirmRow label="Mã lô / Chuyến" value={trip.trip_code} />
               <ConfirmRow label="Thiết bị giám sát" value={trip.device_code} />
-              <ConfirmRow label="Dải cũ" value={formatRangeVi(trip.target_min, trip.target_max)} />
+              <ConfirmRow label="Dải cũ" value={formatRangeVi(
+                currentActiveConfig?.target_min ?? trip.target_min,
+                currentActiveConfig?.target_max ?? trip.target_max,
+              )} />
               <ConfirmRow
                 label={`Dải mới (v${nextVersionNo})`}
                 value={formatRangeVi(targetMin, targetMax)}

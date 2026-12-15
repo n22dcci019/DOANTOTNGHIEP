@@ -10,6 +10,7 @@ import { ApiError, assertVersion, type ApiRequest } from '../../../../libs/api/e
 import { proofFormat } from '../../../../libs/api/proof-upload.js';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
 import type { DB } from '../../../../libs/database/schema.js';
+import { tripsWithTemperature } from '../temperature-configs/trip-temperature.js';
 import type { TripGpsPointDto, TripNotesDto, TripProofDto, TripVersionDto } from './trips.dto.js';
 
 type Principal = NonNullable<ApiRequest['principal']>;
@@ -54,17 +55,25 @@ export class TripsService {
   async list(principal: Principal) {
     if (!['admin', 'driver'].includes(principal.roleCode)) throw new ApiError('NOT_FOUND');
     return asService(this.db, tx => {
-      let query = tx.selectFrom('trips').selectAll();
-      if (principal.roleCode === 'driver') query = query.where('driver_id', '=', principal.userId);
-      return query.orderBy('created_at').orderBy('id').execute();
+      let query = tripsWithTemperature(tx).selectAll('trips')
+        .select(sql<number | null>`case when trips.status = 'completed' then (
+          select r.temperature_c::float8 from public.telemetry_readings r
+          where r.trip_id = trips.id and r.device_id = trips.device_id
+            and r.measured_at_device between trips.departed_at and trips.completed_at
+            and r.time_quality = 'good' and r.temperature_c is not null
+            and lower(coalesce(r.sensor_status->>'temp', r.sensor_status->>'temperature_c')) = 'ok'
+          order by r.measured_at_device desc, r.id desc limit 1
+        ) end`.as('final_temperature_c'));
+      if (principal.roleCode === 'driver') query = query.where('trips.driver_id', '=', principal.userId);
+      return query.orderBy('trips.created_at').orderBy('trips.id').execute();
     });
   }
 
   async get(principal: Principal, id: string) {
     if (!['admin', 'driver'].includes(principal.roleCode)) throw new ApiError('NOT_FOUND');
     return asService(this.db, async tx => {
-      let query = tx.selectFrom('trips').selectAll().where('id', '=', id);
-      if (principal.roleCode === 'driver') query = query.where('driver_id', '=', principal.userId);
+      let query = tripsWithTemperature(tx).selectAll('trips').where('trips.id', '=', id);
+      if (principal.roleCode === 'driver') query = query.where('trips.driver_id', '=', principal.userId);
       const trip = await query.executeTakeFirst();
       if (!trip) throw new ApiError('NOT_FOUND');
       return trip;

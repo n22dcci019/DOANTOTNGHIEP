@@ -159,7 +159,7 @@ describe('/mobile PWA app views', () => {
           status: 'in_transit',
           status_label: 'Đang vận chuyển',
           version: 3,
-          product_type: 'Vắc-xin lạnh',
+          product_type: 'Tôm đông lạnh',
           driver_name: 'Trần Minh Khoa',
           device_id: 'dev-1',
           device_code: 'ESP32-01',
@@ -185,7 +185,26 @@ describe('/mobile PWA app views', () => {
     fireEvent.click(screen.getByText('CT-2026-0156'));
 
     await screen.findByText('Ngưỡng nhiệt CT-2026-0156');
+    const send = vi.spyOn(mobileApi, 'createTemperatureConfig');
+    const query = vi.spyOn(mobileApi, 'sendVoiceQuery').mockResolvedValue({
+      allowed: true, role_code: 'admin', scope_label: 'Điều phối', classifier: 'gemini',
+      intent: 'recommend_temperature', display_text: 'Tôm đông lạnh từ -22 đến -18 °C',
+      spoken_text: 'Tôm đông lạnh', suggestions: [], pending_action: null,
+      temperature_recommendation: { product_id: 'seafood', label: 'Thủy hải sản đông lạnh', min: -22, max: -18 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Hỏi AI về nhiệt độ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý nhiệt độ cho Tôm đông lạnh' }));
+    const fill = await screen.findByRole('button', { name: 'Điền ngưỡng' });
+    expect(query).toHaveBeenCalledWith('Gợi ý nhiệt độ cho Tôm đông lạnh', expect.anything());
+    expect(screen.getByText('Mục tiêu: 2,0 °C đến 8,0 °C')).toBeTruthy();
+    fireEvent.click(fill);
+    expect(screen.getByText('Mục tiêu: -22,0 °C đến -18,0 °C')).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Tăng ngưỡng cao' }));
+    fireEvent.click(screen.getByRole('button', { name: /Bảo quản mát/ }));
+    expect(screen.getByText('Mục tiêu: 2,0 °C đến 8,0 °C')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Test nhiệt độ phòng/ }));
+    expect(screen.getByText('Mục tiêu: 22,0 °C đến 26,0 °C')).toBeTruthy();
 
     const submitBtn = screen.getByRole('button', { name: /Thiết lập & Xác nhận phiên bản/i });
     fireEvent.click(submitBtn);

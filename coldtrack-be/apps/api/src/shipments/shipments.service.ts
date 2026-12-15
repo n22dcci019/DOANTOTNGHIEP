@@ -4,6 +4,7 @@ import { asService } from '../../../../libs/api/auth.js';
 import { ApiError, assertVersion, type ApiRequest } from '../../../../libs/api/errors.js';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
 import type { DB, Shipments } from '../../../../libs/database/schema.js';
+import { queueTemperatureConfig } from '../temperature-configs/queue-temperature-config.js';
 import type { AssignShipmentDto, CreateShipmentDto, RejectShipmentDto, ShipmentVersionDto, UpdateShipmentDto } from './shipments.dto.js';
 
 type Principal = NonNullable<ApiRequest['principal']>;
@@ -126,6 +127,12 @@ export class ShipmentsService {
 
   async assign(principal: Principal, id: string, body: AssignShipmentDto) {
     this.requireRole(principal, ['admin']);
+    const { target_min, target_max } = body;
+    if (target_min !== undefined || target_max !== undefined) {
+      if (!principal.permissions.includes('temperature_configs.create')) throw new ApiError('FORBIDDEN');
+      if (target_min === undefined || target_max === undefined) throw new ApiError('VALIDATION_FAILED');
+      this.validateRange(target_min, target_max);
+    }
     return this.transaction(async tx => {
       const shipment = await this.locked(tx, id, principal, body.version);
       this.requireStatus(shipment, ['approved']);
@@ -140,8 +147,11 @@ export class ShipmentsService {
       if (vehicle.status !== 'active' || driver.status !== 'active' || driver.code !== 'driver' || device.status !== 'active') {
         throw new ApiError('UNPROCESSABLE');
       }
+      const requestedMin = Number(shipment.temp_min);
+      const requestedMax = Number(shipment.temp_max);
       if (vehicle.temp_capacity_min === null || vehicle.temp_capacity_max === null ||
-          Number(vehicle.temp_capacity_min) > Number(shipment.temp_min) || Number(vehicle.temp_capacity_max) < Number(shipment.temp_max)) {
+          Number(vehicle.temp_capacity_min) > Math.min(requestedMin, target_min ?? requestedMin) ||
+          Number(vehicle.temp_capacity_max) < Math.max(requestedMax, target_max ?? requestedMax)) {
         throw new ApiError('UNPROCESSABLE');
       }
       const busy = await tx.selectFrom('trips').select('id').where('status', 'in', ['scheduled', 'in_transit'])
@@ -153,6 +163,9 @@ export class ShipmentsService {
       const trip = await tx.insertInto('trips').values({
         shipment_id: id, vehicle_id: body.vehicle_id, driver_id: body.driver_id, device_id: body.device_id, status: 'scheduled',
       }).returningAll().executeTakeFirstOrThrow();
+      if (target_min !== undefined && target_max !== undefined) {
+        await queueTemperatureConfig(tx, principal.userId, device, trip.id, { target_min, target_max });
+      }
       const updated = await tx.updateTable('shipments').set({
         status: 'scheduled', version: sql<number>`version + 1`, updated_at: new Date(),
       }).where('id', '=', id).where('version', '=', body.version).returningAll().executeTakeFirstOrThrow();

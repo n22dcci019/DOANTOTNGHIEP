@@ -14,13 +14,16 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { DeviceNetwork } from '../common/DeviceNetwork';
+import { DispatchCallButton } from './DispatchCallButton';
+import { TemperaturePresets } from '../common/TemperaturePresets';
 import { Badge } from '../common/Badge';
 import { StatCard } from '../common/StatCard';
 import { Panel, StatePanel } from './AdminUI';
 import { DeviceTemperatureHistory } from './DeviceTemperatureHistory';
 import { formatDateTimeVi, formatDistanceCmVi, formatDoorSensorStatusLabel } from './deviceFormat';
 import { RealtimeDeviceMap } from '../map/RealtimeDeviceMap';
-import { nextSimulatedPoint, type SimulatedGpsPoint } from '../../utils/gpsSimulator';
+import { DemoMap } from './FleetMap';
 import { devicesApi, pickPreferredDevice, resolveEffectiveConnectionState } from '../../services/devicesApi';
 import type {
   DevicesApiClient,
@@ -28,17 +31,19 @@ import type {
   LiveDeviceSummary,
   LiveTelemetryPoint,
 } from '../../services/devicesApi';
-import { numberVi, temperatureVi } from '../../services/adminTypes';
+import { numberVi, temperatureVi, type TemperatureConfig } from '../../services/adminTypes';
 import { formatVnTruckPlate } from '../../services/vehiclePlate';
 
 const POLL_INTERVAL_MS = 10000;
 
 export function LiveDevicesPanel({
   api = devicesApi,
+  temperature,
   pollIntervalMs = POLL_INTERVAL_MS,
   commandPollIntervalMs = 1000,
 }: {
   api?: DevicesApiClient;
+  temperature?: TemperatureConfig;
   pollIntervalMs?: number;
   commandPollIntervalMs?: number;
 }) {
@@ -52,16 +57,17 @@ export function LiveDevicesPanel({
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [simulatingGps, setSimulatingGps] = useState(false);
-  const [simTrail, setSimTrail] = useState<SimulatedGpsPoint[]>([]);
   const [commandBusy, setCommandBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<'on' | 'off' | 'auto' | null>(null);
   const [commandFeedback, setCommandFeedback] = useState<{ tone: 'info' | 'success' | 'error'; text: string } | null>(null);
-  const [targetMinInput, setTargetMinInput] = useState('');
-  const [targetMaxInput, setTargetMaxInput] = useState('');
-  const [tempDirty, setTempDirty] = useState(false);
+  const activeTrip = latest?.active_trip;
+  const temperatureScope = `${selectedId}:${activeTrip?.id ?? ''}`;
+  const [draft, setDraft] = useState<{ scope: string; min: string; max: string } | null>(null);
+  const currentDraft = draft?.scope === temperatureScope ? draft : null;
+  const targetMinInput = currentDraft?.min ?? String(activeTrip?.target_min ?? latest?.target_min ?? '');
+  const targetMaxInput = currentDraft?.max ?? String(activeTrip?.target_max ?? latest?.target_max ?? '');
   const [tempBusy, setTempBusy] = useState(false);
   const [tempFeedback, setTempFeedback] = useState<{ tone: 'info' | 'success' | 'error'; text: string } | null>(null);
-  const simStepRef = useRef(0);
   const selectedRef = useRef('');
   const snapshotRequest = useRef(0);
   const commandAbortRef = useRef<AbortController | null>(null);
@@ -95,6 +101,7 @@ export function LiveDevicesPanel({
         }
 
         if (chosen.id !== selectedRef.current) {
+          setSimulatingGps(false);
           setLatest(null);
           setTelemetry([]);
           setLastSyncedAt(null);
@@ -143,26 +150,10 @@ export function LiveDevicesPanel({
   }, [sessionReady, autoRefresh, loading, pollIntervalMs, loadSnapshot]);
 
   useEffect(() => {
-    if (!simulatingGps) return;
-    const pushStep = () => {
-      const point = nextSimulatedPoint(simStepRef.current++);
-      setSimTrail(prev => [...prev.slice(-59), point]);
-    };
-    if (simTrail.length === 0) pushStep();
-    const timer = window.setInterval(pushStep, 10000);
-    return () => window.clearInterval(timer);
-  }, [simulatingGps, simTrail.length]);
-
-  useEffect(() => {
-    if (tempDirty) return;
-    if (latest?.target_min != null && latest?.target_max != null) {
-      setTargetMinInput(String(latest.target_min));
-      setTargetMaxInput(String(latest.target_max));
-    } else if (selectedId && targetMinInput === '' && targetMaxInput === '') {
-      setTargetMinInput('-22');
-      setTargetMaxInput('-18');
-    }
-  }, [latest?.target_min, latest?.target_max, selectedId, tempDirty, targetMinInput, targetMaxInput]);
+    tempAbortRef.current?.abort();
+    setDraft(null);
+    setTempFeedback(null);
+  }, [temperatureScope]);
 
   useEffect(() => {
     return () => {
@@ -176,12 +167,11 @@ export function LiveDevicesPanel({
     tempAbortRef.current?.abort();
     setCommandFeedback(null);
     setTempFeedback(null);
-    setTempDirty(false);
-    setTargetMinInput('');
-    setTargetMaxInput('');
+    setDraft(null);
     setLatest(null);
     setTelemetry([]);
     setLastSyncedAt(null);
+    setSimulatingGps(false);
     setSelectedId(nextId);
     selectedRef.current = nextId;
     void loadSnapshot(nextId);
@@ -281,7 +271,7 @@ export function LiveDevicesPanel({
 
   const handleTemperatureConfigSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedDevice || !api.sendTemperatureConfig) return;
+    if (!selectedDevice || !latest || !api.sendTemperatureConfig) return;
 
     const minVal = targetMinInput.trim() ? Number(targetMinInput.trim()) : NaN;
     const maxVal = targetMaxInput.trim() ? Number(targetMaxInput.trim()) : NaN;
@@ -314,7 +304,11 @@ export function LiveDevicesPanel({
     try {
       const created = await api.sendTemperatureConfig(
         selectedDevice.id,
-        { target_min: minVal, target_max: maxVal },
+        {
+          target_min: minVal,
+          target_max: maxVal,
+          ...(activeTrip !== undefined && { trip_id: activeTrip?.id ?? null }),
+        },
         controller.signal,
       );
 
@@ -338,8 +332,9 @@ export function LiveDevicesPanel({
       if (controller.signal.aborted) return;
 
       if (status.status === 'acked_applied') {
-        setTempDirty(false);
         await loadSnapshot(selectedDevice.id, controller.signal);
+        if (controller.signal.aborted) return;
+        setDraft(null);
         const modeHint =
           latest?.control_mode === 'manual'
             ? ' Thiết bị đang ở chế độ Thủ công — bấm Tự động (Auto) để relay chạy theo ngưỡng này.'
@@ -517,12 +512,24 @@ export function LiveDevicesPanel({
                 {selectedDevice.vehicle && (
                   <span className="admin-muted">Xe gắn thiết bị: <strong>{formatVnTruckPlate(selectedDevice.vehicle.plate, selectedDevice.device_code)}</strong></span>
                 )}
+                {selectedDevice.device_code === 'CT-001' && !selectedDevice.is_simulated &&
+                  api.startDispatchCall && api.getDispatchCall && (
+                    <DispatchCallButton
+                      key={selectedDevice.id}
+                      deviceId={selectedDevice.id}
+                      enabled={isOnline && selectedDevice.status === 'active'}
+                      start={api.startDispatchCall}
+                      read={api.getDispatchCall}
+                    />
+                  )}
               </div>
               <span className="admin-muted">
                 Kiểm tra API lúc: {formatDateTimeVi(lastSyncedAt)}
                 {autoRefresh ? ' · Tự tải lại API mỗi 10 giây' : ' · Đang tạm dừng tự tải lại'}
               </span>
             </div>
+
+            {!selectedDevice.is_simulated && <DeviceNetwork key={`network-${selectedDevice.id}`} device={selectedDevice} />}
 
             {hasCachedSnapshot && (
               <div
@@ -801,47 +808,19 @@ export function LiveDevicesPanel({
                 Khi ở chế độ Tự động (Auto): nhiệt độ &gt; Ngưỡng cao (Max) → Bật sò lạnh (ON); nhiệt độ &lt; Ngưỡng thấp (Min) → Tắt sò lạnh (OFF).
               </p>
 
-              <div className="admin-actions">
-                <button
-                  type="button"
-                  className="admin-secondary"
-                  disabled={tempBusy}
-                  onClick={() => {
-                    setTargetMinInput('-22');
-                    setTargetMaxInput('-18');
-                    setTempDirty(true);
-                    setTempFeedback(null);
-                  }}
-                >
-                  Đông lạnh (-22°C → -18°C)
-                </button>
-                <button
-                  type="button"
-                  className="admin-secondary"
-                  disabled={tempBusy}
-                  onClick={() => {
-                    setTargetMinInput('2');
-                    setTargetMaxInput('8');
-                    setTempDirty(true);
-                    setTempFeedback(null);
-                  }}
-                >
-                  Bảo quản mát (2°C → 8°C)
-                </button>
-                <button
-                  type="button"
-                  className="admin-secondary"
-                  disabled={tempBusy}
-                  onClick={() => {
-                    setTargetMinInput('22');
-                    setTargetMaxInput('26');
-                    setTempDirty(true);
-                    setTempFeedback(null);
-                  }}
-                >
-                  Test nhiệt phòng (22°C → 26°C)
-                </button>
-              </div>
+              <TemperaturePresets
+                key={temperatureScope}
+                product={activeTrip?.product_type}
+                tripRange={activeTrip}
+                temperature={temperature}
+                min={targetMinInput ? Number(targetMinInput) : NaN}
+                max={targetMaxInput ? Number(targetMaxInput) : NaN}
+                disabled={tempBusy || !latest}
+                onSelect={(min, max) => {
+                  setDraft({ scope: temperatureScope, min: String(min), max: String(max) });
+                  setTempFeedback(null);
+                }}
+              />
 
               <form
                 onSubmit={event => void handleTemperatureConfigSubmit(event)}
@@ -858,8 +837,7 @@ export function LiveDevicesPanel({
                     value={targetMinInput}
                     disabled={tempBusy}
                     onChange={event => {
-                      setTargetMinInput(event.target.value);
-                      setTempDirty(true);
+                      setDraft({ scope: temperatureScope, min: event.target.value, max: targetMaxInput });
                       setTempFeedback(null);
                     }}
                     style={{
@@ -883,8 +861,7 @@ export function LiveDevicesPanel({
                     value={targetMaxInput}
                     disabled={tempBusy}
                     onChange={event => {
-                      setTargetMaxInput(event.target.value);
-                      setTempDirty(true);
+                      setDraft({ scope: temperatureScope, min: targetMinInput, max: event.target.value });
                       setTempFeedback(null);
                     }}
                     style={{
@@ -900,7 +877,7 @@ export function LiveDevicesPanel({
                 <button
                   type="submit"
                   className="admin-secondary"
-                  disabled={tempBusy || commandBusy || selectedDevice.status !== 'active' || !api.sendTemperatureConfig}
+                  disabled={!latest || tempBusy || commandBusy || selectedDevice.status !== 'active' || !api.sendTemperatureConfig}
                   style={{ background: '#eff6ff', borderColor: '#2563eb', color: '#1d4ed8', fontWeight: 600 }}
                 >
                   <Thermometer size={14} />
@@ -943,38 +920,26 @@ export function LiveDevicesPanel({
 
             <div>
               <h3 style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', marginBottom: 10 }}>
-                Bản đồ vị trí GPS thời gian thực (Leaflet + OpenStreetMap)
+                {simulatingGps ? 'Bản đồ GPS giả lập' : 'Vị trí GPS thiết bị'} · {selectedDevice.device_code}
               </h3>
-              <RealtimeDeviceMap
-                deviceCode={selectedDevice.device_code}
-                vehiclePlate={selectedDevice.vehicle ? formatVnTruckPlate(selectedDevice.vehicle.plate, selectedDevice.device_code) : undefined}
-                lat={simulatingGps && simTrail.length ? simTrail[simTrail.length - 1].lat : (latest?.lat ?? null)}
-                lng={simulatingGps && simTrail.length ? simTrail[simTrail.length - 1].lng : (latest?.lng ?? null)}
-                gpsFix={simulatingGps && simTrail.length ? true : (latest?.gps_fix ?? false)}
-                lastUpdatedAt={
-                  simulatingGps && simTrail.length
-                    ? simTrail[simTrail.length - 1].recorded_at
-                    : (latest?.last_fresh_sample_at ?? latest?.last_received_at)
-                }
-                temperatureC={
-                  simulatingGps && simTrail.length
-                    ? simTrail[simTrail.length - 1].temperature_c
-                    : latest?.temperature_c
-                }
-                trail={
-                  simulatingGps && simTrail.length
-                    ? simTrail.map(p => ({ lat: p.lat, lng: p.lng, time: p.recorded_at, temperature: p.temperature_c }))
-                    : [...telemetry]
-                        .filter(item => item.gps_fix && item.lat !== null && item.lng !== null)
-                        .reverse()
-                        .map(item => ({
-                          lat: item.lat as number,
-                          lng: item.lng as number,
-                          time: item.measured_at_device ?? item.received_at,
-                          temperature: item.temperature_c,
-                        }))
-                }
-              />
+              {simulatingGps ? <DemoMap running /> : (
+                <RealtimeDeviceMap
+                  key={selectedDevice.id}
+                  deviceCode={selectedDevice.device_code}
+                  vehiclePlate={selectedDevice.vehicle ? formatVnTruckPlate(selectedDevice.vehicle.plate, selectedDevice.device_code) : undefined}
+                  lat={latest?.lat ?? null}
+                  lng={latest?.lng ?? null}
+                  gpsFix={latest?.gps_fix ?? false}
+                  gpsStatus={latest?.gps_status}
+                  lastUpdatedAt={latest?.last_fresh_sample_at ?? latest?.last_received_at}
+                  temperatureC={latest?.temperature_c}
+                  trail={[...telemetry].reverse().flatMap(item =>
+                    item.gps_fix && item.lat !== null && item.lng !== null
+                      ? [{ lat: item.lat, lng: item.lng, time: item.measured_at_device ?? item.received_at, temperature: item.temperature_c }]
+                      : []
+                  )}
+                />
+              )}
             </div>
 
             <DeviceTemperatureHistory

@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../auth/supabase';
+import { serviceBase } from './serviceBase';
 
 export class ApiRequestError extends Error {
   status: number;
@@ -14,7 +15,8 @@ export class ApiRequestError extends Error {
 }
 
 export function getApiBaseUrl(): string {
-  return import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') ?? '';
+  if (import.meta.env.VITE_DEMO === 'true') return '';
+  return serviceBase(import.meta.env.VITE_API_URL);
 }
 
 export async function getApiAccessToken(): Promise<string | null> {
@@ -56,6 +58,7 @@ export async function apiRequest<T>(
   const base = getApiBaseUrl();
   if (!base) throw new ApiRequestError('Chưa cấu hình VITE_API_URL.', 0);
   const token = await getApiAccessToken();
+  options.signal?.throwIfAborted();
   if (!token) throw new ApiRequestError('Phiên đăng nhập chưa sẵn sàng để gọi API.', 401);
 
   const method = options.method ?? 'GET';
@@ -69,20 +72,28 @@ export async function apiRequest<T>(
     headers['Idempotency-Key'] = crypto.randomUUID();
   }
 
+  const timeout = AbortSignal.timeout(15000);
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
       method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options.signal ?? AbortSignal.timeout(15000),
+      signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiRequestError('Không thể kết nối tới máy chủ API. Vui lòng thử lại.', 0);
   }
 
-  const raw: unknown = await response.json().catch(() => null);
+  if (response.status === 204) return undefined as T;
+  const raw: unknown = await response.json().catch(error => {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    if (response.ok) {
+      throw new ApiRequestError('Phản hồi API không hợp lệ. Vui lòng kiểm tra kết nối tới backend.', response.status);
+    }
+    return null;
+  });
   if (!response.ok) {
     const errObj =
       raw && typeof raw === 'object' && 'error' in raw && raw.error && typeof raw.error === 'object'

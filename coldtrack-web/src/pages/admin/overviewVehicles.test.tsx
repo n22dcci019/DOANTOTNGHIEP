@@ -49,6 +49,7 @@ describe('OverviewPage and VehiclesPage layout separation', () => {
 
     await screen.findByRole('heading', { name: 'Xe' });
     expect(screen.getByText('Tổng số xe')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Đổi Wi-Fi ESP32' }).getAttribute('href')).toBe('/admin/wifi');
     const tableHeading = screen.getByRole('heading', { name: 'Danh sách phương tiện' });
     const monitor = container.querySelector('#iot-live-monitor');
     expect(monitor).toBeTruthy();

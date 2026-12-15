@@ -15,6 +15,7 @@ import { AdminProvider } from './services/AdminContext';
 import { OverviewPage, ShipmentsPage } from './pages/admin/ShipmentPages';
 import { ApprovalPage } from './pages/admin/ApprovalPage';
 import { AlertsPage } from './pages/admin/AlertsPage';
+import { DeviceNetworkPage } from './components/common/DeviceNetwork';
 import { VehiclesPage } from './pages/admin/VehiclesPage';
 import { HistoryPage, LogsPage } from './pages/admin/HistoryPages';
 import { SettingsPage } from './pages/admin/SettingsPage';
@@ -32,6 +33,7 @@ import { LandingPage } from './pages/landing/LandingPage';
 import { GuestRoute } from './auth/GuestRoute';
 import { DriversPage } from './pages/admin/DriversPage';
 import { MobileAppPage } from './pages/mobile/MobileAppPage';
+import { LiveAlertNotices } from './components/common/LiveAlertNotices';
 
 // Component chuyển hướng trang chủ dựa trên vai trò
 const HomeRedirect: React.FC = () => {
@@ -66,6 +68,7 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <LiveAlertNotices />
         <Routes>
           {/* Trang chủ chuyển hướng thông minh */}
           <Route path="/" element={<RootRoute />} />
@@ -94,6 +97,7 @@ export const App: React.FC = () => {
             <Route path="lo-hang/:ma" element={<ShipmentsPage detail />} />
             <Route path="lo-hang/:ma/duyet" element={<ApprovalPage />} />
             <Route path="xe" element={<VehiclesPage />} />
+            <Route path="wifi" element={<DeviceNetworkPage />} />
             <Route path="xe/:id" element={<VehiclesPage detail />} />
             <Route path="tai-xe" element={<DriversPage />} />
             <Route path="canh-bao" element={<AlertsPage />} />

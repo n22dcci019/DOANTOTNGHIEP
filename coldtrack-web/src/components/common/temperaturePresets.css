@@ -1,0 +1,102 @@
+.ct-temp-presets .ct-temperature-assistant,
+button.ct-temperature-assistant {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #7dd3fc;
+  border-radius: 9px;
+  background: #f0f9ff;
+  color: #075985;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.ct-temperature-assistant:hover:not(:disabled) {
+  background: #e0f2fe;
+}
+
+dialog.ct-temperature-dialog {
+  margin: auto auto 0;
+  border: 0;
+  max-width: min(460px, 100%);
+  overscroll-behavior: contain;
+}
+
+dialog.ct-temperature-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.ct-temp-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ct-trip-temperature {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #164e63;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ct-cargo-preset {
+  display: grid;
+  flex: 1 1 360px;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.ct-cargo-preset select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 9px;
+  background: white;
+  color: #0f172a;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.ct-temp-presets button {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  color: #334155;
+  background: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ct-temp-presets button:hover:not(:disabled),
+.ct-temp-presets button[aria-pressed="true"] {
+  color: #075985;
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
+.ct-temp-presets button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+@media (max-width: 540px) {
+  .ct-temp-presets button { flex: 1 1 100%; }
+}

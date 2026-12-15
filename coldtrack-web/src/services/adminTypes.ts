@@ -1,10 +1,20 @@
 ﻿import type { CanhBao, ChuyenLichSu, LoHang, NguoiDung, NhatKyHoatDong, Xe } from '../mock/types';
+import type { LiveDeviceSummary } from './devicesApi';
 export interface TemperatureConfig { min: number; max: number; defaultMin: number; defaultMax: number; nearMargin: number; criticalMargin: number }
-export interface Driver { id: string; userId?: string; name: string; phone: string; available: boolean }
+export interface Driver {
+  id: string;
+  userId?: string;
+  name: string;
+  phone: string;
+  email?: string;
+  available: boolean;
+  statusLabel?: string;
+}
 export interface Telemetry { time: string; temperature: number; humidity: number; battery: number; connection: string; location: string }
 export interface Settings { profile: NguoiDung; notifications: { email: boolean; sms: boolean; temperature: boolean }; temperature: TemperatureConfig; thresholdDesignId?: string }
 export interface MapPoint { id: string; x: number; y: number; label: string }
-export interface HistoryTrip extends ChuyenLichSu {
+export interface HistoryTrip extends Omit<ChuyenLichSu, 'nhietDoKetThuc'> {
+  nhietDoKetThuc?: number;
   rangeMin: number;
   rangeMax: number;
   driverId?: string;
@@ -16,6 +26,7 @@ export interface HistoryTrip extends ChuyenLichSu {
   durationSeconds?: number | null;
 }
 export interface AdminData {
+  devices?: LiveDeviceSummary[];
   shipments: LoHang[]; requests: LoHang[]; vehicles: Xe[]; drivers: Driver[]; alerts: CanhBao[];
   history: HistoryTrip[]; logs: NhatKyHoatDong[]; telemetry: Record<string, Telemetry[]>;
   settings: Settings | null; now: string; pageSize: number; mapPoints: MapPoint[];
@@ -47,6 +58,14 @@ export function validateThresholds(config: TemperatureConfig): string {
   if (config.nearMargin <= 0 || config.criticalMargin <= config.nearMargin) return 'Ngưỡng nghiêm trọng phải lớn hơn ngưỡng tiến sát; các ngưỡng phải lớn hơn 0.';
   return '';
 }
+export function validateShipmentThresholds(config: TemperatureConfig, min: number, max: number): string {
+  const error = validateThresholds({ ...config, defaultMin: min, defaultMax: max });
+  if (error) return error;
+  if (!Number.isInteger(min * 2) || !Number.isInteger(max * 2)) return 'Ngưỡng nhiệt độ phải là bội số của 0,5°C.';
+  if (max - min < 2) return 'Khoảng cách giữa hai ngưỡng phải từ 2°C trở lên.';
+  return '';
+}
+
 export function vehicleIssue(vehicle: Xe, shipment: LoHang, min = shipment.daiNhietMin, max = shipment.daiNhietMax) {
   if (vehicle.trangThai !== 'Rảnh') return 'Xe không rảnh';
   if (vehicle.taiTrongKg < shipment.khoiLuongKg) return 'Không đủ tải trọng';

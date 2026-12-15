@@ -6,7 +6,8 @@ import { apiRequest, ApiRequestError, updateMyProfileApi } from './apiClient';
 import { readMyProfile } from './profileApi';
 import { CustomerError } from './customerTypes';
 import type { CustomerData, CustomerService, CustomerSettings, CustomerShipment, CustomerTrip, ShipmentForm } from './customerTypes';
-import { validateShipmentForm } from './customerValidation';
+import { formatCoordinates } from '../utils/geo';
+import { shipmentJourney, validateShipmentForm } from './customerValidation';
 import { parseWarehouseNotes, resolveShipmentWeightKg } from './shipmentNotes';
 import { formatShipmentCode } from './shipmentCode';
 
@@ -66,6 +67,7 @@ export function mapApiShipmentToCustomer(row: ApiShipmentRow): CustomerShipment 
     quyCachDongGoi: parsed.quyCachDongGoi,
     diemLay: parsed.diemLay ?? 'Kho lạnh gửi hàng',
     diemGiao: parsed.diemGiao ?? 'Điểm nhận hàng',
+    pins: parsed.pins,
     thoiGianKhoiHanh: parsed.thoiGianKhoiHanh ?? row.created_at,
     trangThai: mapShipmentStatusVi(row.status),
     daiNhietMin: Number.isFinite(min) ? min : -20,
@@ -101,13 +103,14 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
   let notifications: CustomerSettings['notifications'] = initialCustomerSettings(actor).notifications;
 
   return {
-    async load(): Promise<CustomerData> {
+    async load(signal?: AbortSignal): Promise<CustomerData> {
       const [rows, me, notifRes, threshRes] = await Promise.all([
-        apiRequest<ApiShipmentRow[]>('/api/v1/shipments'),
-        readMyProfile().catch(() => null),
-        apiRequest<CustomerSettings['notifications']>('/api/v1/me/notifications').catch(() => null),
-        apiRequest<TemperatureConfig>('/api/v1/settings/temperature-thresholds').catch(() => null),
+        apiRequest<ApiShipmentRow[]>('/api/v1/shipments', { signal }),
+        readMyProfile(signal).catch(() => null),
+        apiRequest<CustomerSettings['notifications']>('/api/v1/me/notifications', { signal }).catch(() => null),
+        apiRequest<TemperatureConfig>('/api/v1/settings/temperature-thresholds', { signal }).catch(() => null),
       ]);
+      signal?.throwIfAborted();
       if (notifRes) notifications = notifRes;
       const tempConfig = threshRes ?? DEFAULT_TEMPERATURE;
       const shipments = rows.map(mapApiShipmentToCustomer);
@@ -142,8 +145,7 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
       }
 
       const productLabel = config.products.find(p => p.id === input.product)?.label ?? input.product;
-      const pickupLabel = config.locations.find(l => l.id === input.pickup)?.label ?? input.pickup;
-      const deliveryLabel = config.locations.find(l => l.id === input.delivery)?.label ?? input.delivery;
+      const { pickup, delivery } = shipmentJourney(input, config);
       const target = Number(input.target);
       const tolerance = Number(input.tolerance);
       const tempMin = Math.round((target - tolerance) * 2) / 2;
@@ -156,13 +158,17 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
 
       const weightKg = Number(input.weight);
       const noteParts = [
-        `Tuyến: ${pickupLabel} -> ${deliveryLabel}`,
+        `Tuyến: ${pickup.label} -> ${delivery.label}`,
+        pickup.point ? `Tọa độ lấy: ${formatCoordinates(pickup.point)}` : '',
+        delivery.point ? `Tọa độ giao: ${formatCoordinates(delivery.point)}` : '',
         `Khối lượng: ${weightKg} kg`,
         input.packaging ? `Đóng gói: ${input.packaging}` : '',
         input.date && input.time ? `Khởi hành dự kiến: ${input.date} ${input.time}` : '',
         input.notes.trim() ? `Ghi chú: ${input.notes.trim()}` : '',
       ].filter(Boolean);
 
+      const warehouseNotes = noteParts.join(' | ');
+      if (warehouseNotes.length > 2000) throw new CustomerError('Vui lòng rút ngắn địa chỉ hoặc ghi chú vận chuyển.');
       try {
         const created = await apiRequest<ApiShipmentRow>('/api/v1/shipments', {
           method: 'POST',
@@ -170,7 +176,7 @@ export function createCustomerApiService(actor: NguoiDung): CustomerService {
             product_type: productLabel,
             temp_min: tempMin,
             temp_max: tempMax,
-            warehouse_notes: noteParts.join(' | ').slice(0, 2000),
+            warehouse_notes: warehouseNotes,
           },
         });
         const submitted = await apiRequest<ApiShipmentRow>(

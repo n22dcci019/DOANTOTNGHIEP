@@ -1,5 +1,7 @@
 # ColdTrack — Thiết kế backend MVP để duyệt
 
+> Tài liệu thiết kế ban đầu. Xem [BE-0 v0.5](../BE-0-thiet-ke-backend-coldtrack.md) và [phương án B ngày 14/12/2026](VOICE-ALERTS-MQTT-A7682S.md). Tài xế nhận thông báo trong ứng dụng, điều phối nhận cuộc gọi qua A7682S sau 4 hoặc 5 phút nếu cảnh báo vẫn cần xử lý.
+
 Ngày cập nhật: 12/11/2026 (Asia/Ho_Chi_Minh). Trạng thái: đã bắt đầu cài dependency và khung hạ tầng local trong coldtrack-be; chưa triển khai schema/migration nghiệp vụ, RLS ứng dụng hoặc hạ tầng cloud.
 
 Nguồn yêu cầu: các quyết định của người dùng trong phiên thiết kế và bản đính kèm chốt phạm vi một ESP32. Khi khác với tài liệu frontend cũ, yêu cầu mới này được ưu tiên. Các lựa chọn bổ sung chưa do người dùng chỉ định được ghi là đề xuất.

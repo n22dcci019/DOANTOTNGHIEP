@@ -201,6 +201,7 @@ class _ManagerTripsScreenState extends State<ManagerTripsScreen> {
             MaterialPageRoute<void>(
               builder: (_) => ManagerThresholdScreen(
                 api: widget.api,
+                voice: widget.voice,
                 trip: trip,
                 issuerName: issuerName,
               ),

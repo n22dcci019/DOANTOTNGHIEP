@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, Max, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export class DevicesQueryDto {
   @ValidateIf((_, value) => value !== undefined)
@@ -44,6 +44,10 @@ export class DeviceRelayCommandDto {
 }
 
 export class DeviceTemperatureConfigDto {
+  // null explicitly expects an idle device. Older clients omit the field.
+  @ValidateIf((_, value) => value != null) @IsUUID()
+  trip_id?: string | null;
+
   @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(-40)
   @Max(60)

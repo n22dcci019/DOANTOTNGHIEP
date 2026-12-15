@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { serviceBase } from '../services/serviceBase';
 
 const TAB_STORAGE_KEY = 'coldtrack:supabase-auth';
 
@@ -37,7 +38,7 @@ export function createTabSessionStorage(storageKey: string) {
 
 export function getSupabaseClient(): SupabaseClient {
   if (client) return client;
-  const url = import.meta.env.VITE_SUPABASE_URL?.trim();
+  const url = serviceBase(import.meta.env.VITE_SUPABASE_URL);
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
   if (!url || !key) {
     throw new Error('Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY.');

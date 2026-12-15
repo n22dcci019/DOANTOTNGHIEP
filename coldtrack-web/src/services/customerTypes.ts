@@ -1,5 +1,7 @@
 ﻿import type { LoHang, NguoiDung } from '../mock/types';
 import type { AdminData, HistoryTrip, TemperatureConfig, DemoState } from './adminTypes';
+import type { ShipmentPins } from '../mock/types';
+import type { GeoPoint } from '../utils/geo';
 export type ProductCategory = 'frozen' | 'chilled' | 'pharma' | 'produce';
 export type StandardSourceType = 'report' | 'web';
 export interface ProductPreset {
@@ -14,9 +16,9 @@ export interface ProductPreset {
   standard?: string;
   note?: string;
 }
-export interface CustomerConfig { products: ProductPreset[]; locations: { id: string; label: string }[]; packaging: string[]; temperature: TemperatureConfig; maxWeightKg: number; maxNotesLength: number; timeZoneOffset: string; pageSize: number }
-export interface ShipmentForm { pickup: string; delivery: string; product: string; weight: string; packaging: string; target: string; tolerance: string; date: string; time: string; notes: string }
-export type CustomerShipment = Pick<LoHang, 'ma' | 'tenHang' | 'soThung' | 'khoiLuongKg' | 'diemLay' | 'diemGiao' | 'thoiGianKhoiHanh' | 'thoiGianDuKienGiao' | 'thoiGianHoanThanh' | 'trangThai' | 'daiNhietMin' | 'daiNhietMax' | 'nhietDoHienTai' | 'nhietDoKetThuc' | 'ghiChu' | 'lyDoTuChoi' | 'quyCachDongGoi' | 'nhietDoMucTieu' | 'dungSai'>;
+export interface CustomerConfig { products: ProductPreset[]; locations: { id: string; label: string; point?: GeoPoint }[]; packaging: string[]; temperature: TemperatureConfig; maxWeightKg: number; maxNotesLength: number; timeZoneOffset: string; pageSize: number }
+export interface ShipmentForm { pickup: string; delivery: string; pins?: ShipmentPins; product: string; weight: string; packaging: string; target: string; tolerance: string; date: string; time: string; notes: string }
+export type CustomerShipment = Pick<LoHang, 'ma' | 'tenHang' | 'soThung' | 'khoiLuongKg' | 'diemLay' | 'diemGiao' | 'pins' | 'thoiGianKhoiHanh' | 'thoiGianDuKienGiao' | 'thoiGianHoanThanh' | 'trangThai' | 'daiNhietMin' | 'daiNhietMax' | 'nhietDoHienTai' | 'nhietDoKetThuc' | 'ghiChu' | 'lyDoTuChoi' | 'quyCachDongGoi' | 'nhietDoMucTieu' | 'dungSai'>;
 export type CustomerTrip = Pick<HistoryTrip, 'ma' | 'ngayChay' | 'tenHang' | 'tuyenDuong' | 'daiNhiet' | 'ketQua' | 'nhietDoKetThuc' | 'trangThaiDatChuan' | 'soLanCanhBao' | 'rangeMin' | 'rangeMax'>;
 export interface CustomerSettings { profile: NguoiDung; notifications: { email: boolean; sms: boolean; temperature: boolean } }
 export interface CustomerData { shipments: CustomerShipment[]; history: CustomerTrip[]; settings: CustomerSettings | null; config: CustomerConfig | null; draft: ShipmentForm | null; now: string }
@@ -28,7 +30,7 @@ export interface CustomerRepository {
   saveCustomerDraft(actor: NguoiDung, draft: ShipmentForm): Promise<void>;
 }
 export interface CustomerService {
-  load(): Promise<CustomerData>;
+  load(signal?: AbortSignal): Promise<CustomerData>;
   createShipment(input: ShipmentForm): Promise<CustomerShipment>;
   saveDraft(input: ShipmentForm): Promise<void>;
   saveProfile(profile: NguoiDung): Promise<void>;

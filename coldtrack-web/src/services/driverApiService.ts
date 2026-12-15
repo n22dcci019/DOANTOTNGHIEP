@@ -30,13 +30,14 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
   let notifications: DriverSettings['notifications'] = initialDriverSettings(actor).notifications;
 
   return {
-    async load(): Promise<DriverData> {
+    async load(signal?: AbortSignal): Promise<DriverData> {
       const [trips, alertRows, me, notifRes] = await Promise.all([
-        apiRequest<ApiTripRow[]>('/api/v1/trips'),
-        apiRequest<ApiAlertRow[]>('/api/v1/alerts'),
-        readMyProfile().catch(() => null),
-        apiRequest<DriverSettings['notifications']>('/api/v1/me/notifications').catch(() => null),
+        apiRequest<ApiTripRow[]>('/api/v1/trips', { signal }),
+        apiRequest<ApiAlertRow[]>('/api/v1/alerts', { signal }),
+        readMyProfile(signal).catch(() => null),
+        apiRequest<DriverSettings['notifications']>('/api/v1/me/notifications', { signal }).catch(() => null),
       ]);
+      signal?.throwIfAborted();
       if (notifRes) notifications = notifRes;
 
       tripVersions.clear();
@@ -56,8 +57,8 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
 
       if (active?.device_id) {
         const [latestRes, telemetryRes] = await Promise.all([
-          devicesApi.getLatestState(active.device_id).catch(() => null),
-          devicesApi.getTelemetry(active.device_id, 30).catch(() => null),
+          devicesApi.getLatestState(active.device_id, signal).catch(() => null),
+          devicesApi.getTelemetry(active.device_id, 30, signal).catch(() => null),
         ]);
         latest = latestRes;
         if (telemetryRes) {
@@ -78,7 +79,7 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
       const current: DriverTrip | null = active
         ? {
             ma: formatShipmentCode(active.shipment_id, active.created_at),
-            tenHang: 'Lô hàng lạnh',
+            tenHang: active.product_type ?? 'Lô hàng lạnh',
             soThung: 0,
             khoiLuongKg: 0,
             diemLay: 'Kho lạnh gửi hàng',
@@ -87,8 +88,8 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
             trangThai: active.status === 'in_transit' ? 'Đang vận chuyển' : 'Chờ xuất phát',
             maTaiXe: active.driver_id,
             maThietBi: active.device_id,
-            daiNhietMin: -20,
-            daiNhietMax: -18,
+            daiNhietMin: active.target_min ?? -20,
+            daiNhietMax: active.target_max ?? -18,
             nhietDoHienTai: latest?.temperature_c ?? points.at(-1)?.temperature,
             tenKhachHang: 'Khách hàng',
             ghiChu: active.driver_notes ?? undefined,
@@ -135,19 +136,21 @@ export function createDriverApiService(actor: NguoiDung): DriverService {
         .filter(t => t.status === 'completed')
         .map(t => {
           const isPass = t.result !== 'violation' && t.result !== 'failed';
+          const min = t.target_min ?? -20;
+          const max = t.target_max ?? -18;
           return {
             ma: formatShipmentCode(t.shipment_id, t.created_at),
             ngayChay: (t.completed_at ?? t.created_at).slice(0, 10),
-            tenHang: 'Lô hàng lạnh',
+            tenHang: t.product_type ?? 'Lô hàng lạnh',
             tuyenDuong: 'Kho lạnh gửi hàng → Điểm nhận hàng',
             xeBienSo: formatVnTruckPlate(t.vehicle_id),
             taiXeTen: me?.full_name ?? actor.ten,
             khachHangTen: 'Khách hàng',
-            daiNhiet: rangeVi(-20, -18),
-            rangeMin: -20,
-            rangeMax: -18,
+            daiNhiet: rangeVi(min, max),
+            rangeMin: min,
+            rangeMax: max,
             ketQua: isPass ? 'Đúng nhiệt độ' : 'Có cảnh báo',
-            nhietDoKetThuc: -19,
+            nhietDoKetThuc: t.final_temperature_c ?? undefined,
             trangThaiDatChuan: isPass ? 'Đạt chuẩn' : 'Không đạt',
             soLanCanhBao: alertRows.filter(a => a.trip_id === t.id).length,
             driverId: t.driver_id,

@@ -1,5 +1,5 @@
 import type { CanhBao, LoHang, MucDoCanhBao, NguoiDung, NhatKyHoatDong, Xe } from '../mock/types';
-import { AdminError, rangeVi, validateThresholds } from './adminTypes';
+import { AdminError, rangeVi, validateShipmentThresholds, validateThresholds } from './adminTypes';
 import type { AdminData, AdminService, Assignment, Driver, HistoryTrip, Settings, TemperatureConfig } from './adminTypes';
 import { apiRequest, ApiRequestError, updateMyProfileApi } from './apiClient';
 import { readMyProfile } from './profileApi';
@@ -9,8 +9,13 @@ import type { LiveDeviceSummary } from './devicesApi';
 import { parseWarehouseNotes, resolveShipmentWeightKg } from './shipmentNotes';
 import { formatShipmentCode } from './shipmentCode';
 import { formatVnTruckPlate } from './vehiclePlate';
+import { formatAuditLog, type ApiAuditLogRow } from './adminAudit';
 
 export interface ApiTripRow {
+  product_type?: string;
+  target_min?: number;
+  target_max?: number;
+  final_temperature_c?: number | null;
   id: string;
   shipment_id: string;
   vehicle_id: string;
@@ -38,6 +43,7 @@ export interface ApiAlertRow {
   status: string;
   opened_at: string;
   acknowledged_at: string | null;
+  recovered_at?: string | null;
   resolved_at: string | null;
   resolution_note: string | null;
   version: number;
@@ -60,14 +66,24 @@ interface ApiDriverRow {
   } | null;
 }
 
-interface ApiAuditLogRow {
-  id: string | number;
-  actor_id: string | null;
-  action: string;
-  entity: string;
-  entity_id: string;
-  payload: Record<string, unknown> | null;
-  created_at: string;
+function mapDriver(row: ApiDriverRow): Driver {
+  const fullName = row.full_name?.trim();
+  const email = row.email?.trim() || (fullName?.includes('@') ? fullName : undefined);
+  const label = email?.toLowerCase().endsWith('@example.test') ? 'Tài xế kiểm thử' : 'Tài xế';
+  const available = row.status === 'active' && !row.current_trip;
+  let statusLabel = available ? 'Rảnh' : 'Đang hoạt động';
+  if (row.status === 'suspended') statusLabel = 'Tạm khóa';
+  else if (row.status === 'pending') statusLabel = 'Chờ duyệt';
+  else if (row.current_trip?.status === 'scheduled') statusLabel = 'Chờ xuất phát';
+  return {
+    id: row.id,
+    userId: row.id,
+    name: fullName && !fullName.includes('@') ? fullName : `${label} #${row.id.slice(0, 8)}`,
+    phone: row.phone?.trim() ?? '',
+    email,
+    available,
+    statusLabel,
+  };
 }
 
 interface ApiAuditLogsResponse {
@@ -134,6 +150,7 @@ export function createAdminApiService(): AdminService {
         apiRequest<Settings['notifications']>('/api/v1/me/notifications', { signal }).catch(() => null),
         apiRequest<TemperatureConfig>('/api/v1/settings/temperature-thresholds', { signal }).catch(() => null),
       ]);
+      signal?.throwIfAborted();
       if (notifRes) localNotifications = notifRes;
       if (threshRes) localTemperature = threshRes;
 
@@ -154,10 +171,8 @@ export function createAdminApiService(): AdminService {
         }
       }
 
-      const driverById = new Map<string, ApiDriverRow>();
-      for (const drv of driverRows) {
-        driverById.set(drv.id, drv);
-      }
+      const drivers = driverRows.map(mapDriver);
+      const driverById = new Map(drivers.map(driver => [driver.id, driver]));
 
       const tripToShipmentId = new Map<string, string>();
       const activeVehicleIds = new Set<string>();
@@ -188,8 +203,8 @@ export function createAdminApiService(): AdminService {
         const trip = shipmentToTrip.get(row.id);
         const driver = trip ? driverById.get(trip.driver_id) : undefined;
         const dev = trip ? deviceById.get(trip.device_id) : undefined;
-        const min = Number(row.temp_min);
-        const max = Number(row.temp_max);
+        const min = Number(trip?.target_min ?? row.temp_min);
+        const max = Number(trip?.target_max ?? row.temp_max);
         const parsed = parseWarehouseNotes(row.warehouse_notes);
 
         const mapped: LoHang = {
@@ -205,8 +220,8 @@ export function createAdminApiService(): AdminService {
           trangThai: mapShipmentStatusVi(row.status),
           maXe: trip ? vehiclePlateById.get(trip.vehicle_id) : undefined,
           maTaiXe: trip?.driver_id,
-          tenTaiXe: driver?.full_name ?? undefined,
-          soDienThoaiTaiXe: driver?.phone ?? undefined,
+          tenTaiXe: driver?.name,
+          soDienThoaiTaiXe: driver?.phone || undefined,
           maThietBi: dev?.device_code,
           daiNhietMin: Number.isFinite(min) ? min : -20,
           daiNhietMax: Number.isFinite(max) ? max : -18,
@@ -216,7 +231,8 @@ export function createAdminApiService(): AdminService {
           lyDoTuChoi: row.rejected_reason ?? undefined,
         };
 
-        if (row.status === 'pending_review' || row.status === 'draft') {
+        if (row.status === 'pending_review' || row.status === 'draft' || (row.status === 'approved' && !trip)) {
+          mapped.trangThai = 'Chờ điều phối duyệt';
           requests.push(mapped);
         } else {
           shipments.push(mapped);
@@ -242,14 +258,6 @@ export function createAdminApiService(): AdminService {
           };
         });
 
-      const drivers: Driver[] = driverRows.map(d => ({
-        id: d.id,
-        userId: d.id,
-        name: d.full_name?.trim() || d.email || d.id.slice(0, 8),
-        phone: d.phone ?? '',
-        available: d.status === 'active' && !d.current_trip,
-      }));
-
       const alerts: CanhBao[] = alertRows.map(a => {
         alertVersions.set(a.id, a.version);
         const alertType = a.type ?? a.alert_type;
@@ -274,8 +282,8 @@ export function createAdminApiService(): AdminService {
         .map(t => {
           const sh = shipmentById.get(t.shipment_id);
           const parsed = parseWarehouseNotes(sh?.warehouse_notes);
-          const min = sh ? Number(sh.temp_min) : -20;
-          const max = sh ? Number(sh.temp_max) : -18;
+          const min = Number(t.target_min ?? sh?.temp_min ?? -20);
+          const max = Number(t.target_max ?? sh?.temp_max ?? -18);
           const isPass = t.result !== 'violation' && t.result !== 'failed';
           return {
             ma: sh ? (shipmentCodeById.get(sh.id) ?? formatShipmentCode(sh.id, sh.created_at)) : formatShipmentCode(t.shipment_id, t.created_at),
@@ -283,13 +291,13 @@ export function createAdminApiService(): AdminService {
             tenHang: sh?.product_type ?? 'Lô hàng lạnh',
             tuyenDuong: `${parsed.diemLay ?? 'Kho lạnh gửi hàng'} → ${parsed.diemGiao ?? 'Điểm nhận hàng'}`,
             xeBienSo: vehiclePlateById.get(t.vehicle_id) ?? '—',
-            taiXeTen: driverById.get(t.driver_id)?.full_name ?? '—',
+            taiXeTen: driverById.get(t.driver_id)?.name ?? '—',
             khachHangTen: sh?.customer_id.slice(0, 8) ?? '—',
             daiNhiet: rangeVi(min, max),
             rangeMin: min,
             rangeMax: max,
             ketQua: isPass ? 'Đúng nhiệt độ' : 'Có cảnh báo',
-            nhietDoKetThuc: (min + max) / 2,
+            nhietDoKetThuc: t.final_temperature_c ?? undefined,
             trangThaiDatChuan: isPass ? 'Đạt chuẩn' : 'Không đạt',
             soLanCanhBao: alertRows.filter(a => a.trip_id === t.id).length,
             driverId: t.driver_id,
@@ -302,20 +310,15 @@ export function createAdminApiService(): AdminService {
           };
         });
 
-      const logs: NhatKyHoatDong[] = (auditRes.items ?? []).map(item => {
-        const entityRef =
-          item.entity === 'shipments'
-            ? (shipmentCodeById.get(item.entity_id) ?? formatShipmentCode(item.entity_id, item.created_at))
-            : `#${item.entity_id.slice(0, 8)}`;
-        return {
-          id: String(item.id),
-          thoiGian: item.created_at,
-          nguoiThucHien: item.actor_id ? item.actor_id.slice(0, 8) : 'Hệ thống',
-          vaiTro: 'Hệ thống',
-          hanhDong: item.action,
-          chiTiet: `${item.entity} ${entityRef}${item.payload ? ` · ${JSON.stringify(item.payload)}` : ''}`,
-        };
-      });
+      const auditContext = {
+        me,
+        drivers: driverById,
+        customers: new Set(shipmentRows.map(row => row.customer_id)),
+        devices: deviceById,
+        shipmentCodes: shipmentCodeById,
+        tripShipments: tripToShipmentId,
+      };
+      const logs: NhatKyHoatDong[] = (auditRes.items ?? []).map(row => formatAuditLog(row, auditContext));
 
       const profile: NguoiDung = {
         id: me?.id ?? '',
@@ -330,6 +333,7 @@ export function createAdminApiService(): AdminService {
       return {
         shipments,
         requests,
+        devices: deviceRows,
         vehicles,
         drivers,
         alerts,
@@ -349,7 +353,7 @@ export function createAdminApiService(): AdminService {
     },
 
     async approve(id: string, input: Assignment): Promise<void> {
-      const error = validateThresholds({ ...localTemperature, defaultMin: input.min, defaultMax: input.max });
+      const error = validateShipmentThresholds(localTemperature, input.min, input.max);
       if (error) throw new AdminError(error, 'temperature');
       const deviceId = vehicleToDevice.get(input.vehicleId);
       if (!deviceId) throw new AdminError('Xe được chọn chưa gắn thiết bị giám sát IoT.', 'vehicle');
@@ -366,6 +370,7 @@ export function createAdminApiService(): AdminService {
             body: { version: currentVersion },
           });
           currentVersion = approved.version;
+          shipmentVersions.set(realId, { version: currentVersion, status: 'approved' });
         }
         await apiRequest(`/api/v1/shipments/${encodeURIComponent(realId)}/assign`, {
           method: 'POST',
@@ -374,6 +379,8 @@ export function createAdminApiService(): AdminService {
             vehicle_id: input.vehicleId,
             driver_id: input.driverId,
             device_id: deviceId,
+            target_min: input.min,
+            target_max: input.max,
           },
         });
       } catch (err) {

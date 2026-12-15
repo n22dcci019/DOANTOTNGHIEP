@@ -123,12 +123,21 @@ void main() {
 
     expect(find.text('Ngưỡng nhiệt CT-2026-0156'), findsOneWidget);
     expect(find.text('Thiết lập phiên bản mới (v3)'), findsOneWidget);
+    for (final preset in ['Bảo quản mát (2°C → 8°C)', 'Test nhiệt độ phòng (22°C → 26°C)']) {
+      await tester.ensureVisible(find.text(preset));
+      await tester.tap(find.text(preset));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, preset)).selected, isTrue);
+    }
+    await tester.scrollUntilVisible(find.text('Lịch sử phiên bản ngưỡng'), 150);
     expect(find.text('Lịch sử phiên bản ngưỡng'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Thiết lập & Xác nhận phiên bản v3'));
     await tester.tap(find.text('Thiết lập & Xác nhận phiên bản v3'));
     await tester.pumpAndSettle();
 
     expect(find.text('Xác nhận ban hành phiên bản v3'), findsOneWidget);
+    expect(find.text('22,0 °C đến 26,0 °C'), findsOneWidget);
     expect(find.text('Xác nhận ban hành'), findsOneWidget);
   });
 

@@ -51,6 +51,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (import.meta.env.VITE_DEMO === 'true') {
+      void updateIdentity(restoreAuthSession, true).catch(() => {});
+      return () => { request.current++; };
+    }
     let unsubscribe = () => {};
     try {
       const { data } = getSupabaseClient().auth.onAuthStateChange((event, session) => {

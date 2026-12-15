@@ -5,7 +5,7 @@ import { SessionStore, type StoredAck } from './session-store.js';
 
 const base = { schema_version:z.literal(1),command_id:z.uuid().transform(v=>v.toLowerCase()),issued_at:z.iso.datetime({offset:true}),expires_at:z.iso.datetime({offset:true}) };
 const commandSchema=z.discriminatedUnion('type',[
-  z.object({...base,type:z.literal('set_target_range'),config_version_no:z.number().int().min(1),target_min:z.number().min(-25).max(25).multipleOf(0.5),target_max:z.number().min(-25).max(25).multipleOf(0.5)}).strict(),
+  z.object({...base,type:z.literal('set_target_range'),config_version_no:z.number().int().min(1),target_min:z.number().min(-25).max(25).multipleOf(0.5),target_max:z.number().min(-25).max(26).multipleOf(0.5)}).strict(),
   z.object({...base,type:z.literal('set_relay_manual'),state:z.enum(['on','off']),duration_seconds:z.number().int().min(1).max(1800).nullable().optional().default(null)}).strict(),
   z.object({...base,type:z.literal('set_relay_auto')}).strict(),
 ]);

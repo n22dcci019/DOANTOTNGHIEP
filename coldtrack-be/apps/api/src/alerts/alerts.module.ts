@@ -31,6 +31,11 @@ class AlertsController {
 class NotificationsController {
   constructor(private readonly service: AlertsService) {}
 
+  @Get('active-alerts') @RequirePermission('notifications.read')
+  activeAlerts(@Req() req: ApiRequest) {
+    return this.service.activeAlerts(req.principal!);
+  }
+
   @Get() @RequirePermission('notifications.read')
   list(@Req() req: ApiRequest, @Query() query: NotificationsQueryDto) { return this.service.notifications(req.principal!, query); }
 

@@ -1,19 +1,19 @@
 ﻿// @vitest-environment jsdom
-import { useEffect } from 'react';
-import type { ReactNode } from 'react';
+import { demoSession } from '../../auth/demoSession.fixture';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { AuthProvider, useAuth } from '../../auth/AuthContext';
+import { AuthProvider } from '../../auth/AuthContext';
 import { LandingPage } from './LandingPage';
 import { createLandingService } from '../../services/landingService';
 import { createMockAdminService } from '../../services/adminService';
 import { MOCK_USERS } from '../../mock/data';
 import { roleHome } from '../../auth/service';
 configure({ asyncUtilTimeout: 5000 }); afterEach(cleanup);
-function Identity({ children, userKey }: { children: ReactNode; userKey?: string }) { const { setUser } = useAuth(); useEffect(() => { if (userKey) setUser(MOCK_USERS[userKey]); }, []); return children; }
-function setup(userKey?: string) { const service = createLandingService({ demo: true, delayMs: 0 }, createMockAdminService({ demo: true, delayMs: 0 })); render(<AuthProvider><Identity userKey={userKey}><MemoryRouter><LandingPage service={service} /></MemoryRouter></Identity></AuthProvider>); return service; }
+function setup(userKey?: string) {
+  demoSession(userKey ? MOCK_USERS[userKey] : undefined);
+  const service = createLandingService({ demo: true, delayMs: 0 }, createMockAdminService({ demo: true, delayMs: 0 })); render(<AuthProvider><MemoryRouter><LandingPage service={service} /></MemoryRouter></AuthProvider>); return service; }
 describe('B0 public landing', () => {
   it('renders public hero, auth links and no application sidebar', async () => { setup(); expect(screen.getByRole('heading', { level: 1, name: 'Vận chuyển thực phẩm lạnh, kiểm soát từng độ C' })).toBeTruthy(); const banner = screen.getByRole('banner'); expect(within(banner).getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/login'); expect(within(banner).getByRole('link', { name: 'Đăng ký' }).getAttribute('href')).toBe('/register'); expect(screen.queryByRole('navigation', { name: 'Menu chính' })).toBeNull(); expect(document.querySelector('.admin-sidebar')).toBeNull(); await screen.findByRole('switch', { name: 'Bật giám sát Kem' }); });
   it('requires login before allowing order tracking on landing page', async () => {

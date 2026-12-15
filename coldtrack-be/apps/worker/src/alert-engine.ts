@@ -1,18 +1,24 @@
 import pg from 'pg';
+import { liveDevice, scheduleDispatch, shortenReminder } from './alert-notifications.js';
 
 const rules = ['temp_high', 'temp_low', 'door_open', 'connection_lost'] as const;
 type Rule = typeof rules[number];
 type Stamp = string;
-type Trip = { id: string; device_id: string; departed_at: Stamp; is_simulated: boolean };
+type Trip = { id: string; device_id: string; departed_at: Stamp; is_simulated: boolean; device_code: string;
+  temp_min: string; temp_max: string; status: string };
+const isLive = (trip: Trip) => !trip.is_simulated && trip.device_code === liveDevice && trip.status === 'active';
 type State = { rule: Rule; started_at: Stamp | null; last_sample_at: Stamp | null; last_fresh_at: Stamp | null;
   status: 'pending' | 'open' | 'recovering'; last_reading_id: string; config_version_id: string | null };
 type Reading = { id: string; measured_at_device: Stamp | null; time_quality: string; temperature_c: string | null;
   out_of_range: boolean; door_open: boolean | null; sensor_status: Record<string, unknown> | null };
 type Alert = { id: string; recovered_at: Stamp | null; version: number };
-type Config = { id: string; target_min: string; target_max: string };
+type Config = { id: string | null; target_min: string; target_max: string };
 type Log = (record: Record<string, unknown>) => void;
-const sensorOk = (reading: Reading, key: 'temp' | 'door') =>
-  typeof reading.sensor_status?.[key] === 'string' && reading.sensor_status[key].toLowerCase() === 'ok';
+function sensorOk(reading: Reading, key: 'temp' | 'door') {
+  const status = reading.sensor_status;
+  const value = status?.[key] ?? status?.[key === 'temp' ? 'temperature_c' : 'door_open'];
+  return typeof value === 'string' && value.toLowerCase() === 'ok';
+}
 // pg's Date parser truncates microseconds. Preserve DB timestamps as text and
 // compare integer microseconds, including exact 120/300-second boundaries.
 function micros(value: Stamp): bigint {
@@ -49,18 +55,21 @@ export class AlertEngine {
       values(null,$1,'alerts',$2,$3,$4)`, [`alerts.${event}`,alert.id,JSON.stringify({version:alert.version}),at]);
   }
 
-  private async violate(db: pg.PoolClient, trip: Trip, rule: Rule, alert: Alert | undefined, openedAt: Stamp, at: Stamp) {
+  private async violate(db: pg.PoolClient, trip: Trip, rule: Rule, alert: Alert | undefined, openedAt: Stamp, at: Stamp, critical = false) {
+    let episode: Alert;
     if (alert) {
       // Only a new qualified episode can recur. Continuous violation is a no-op.
-      const changed = (await db.query<Alert>(`update public.alerts set recovered_at=null,version=version+1
+      episode = (await db.query<Alert>(`update public.alerts set recovered_at=null,version=version+1
         where id=$1 returning id,recovered_at::text,version`, [alert.id])).rows[0];
-      await this.record(db,changed,'recurred',at);
-      return changed;
+    } else {
+      episode = (await db.query<Alert>(`insert into public.alerts(trip_id,device_id,type,status,opened_at,version)
+        values($1,$2,$3,'open',$4,1) returning id,recovered_at::text,version`, [trip.id,trip.device_id,rule,openedAt])).rows[0];
     }
-    const created = (await db.query<Alert>(`insert into public.alerts(trip_id,device_id,type,status,opened_at,version)
-      values($1,$2,$3,'open',$4,1) returning id,recovered_at::text,version`, [trip.id,trip.device_id,rule,openedAt])).rows[0];
-    await this.record(db,created,'opened',at);
-    return created;
+    await this.record(db,episode,alert ? 'recurred' : 'opened',at);
+    if (isLive(trip)) {
+      await scheduleDispatch(db, { alert_id: episode.id, version: episode.version, rule, critical });
+    }
+    return episode;
   }
 
   private async recover(db: pg.PoolClient, alert: Alert, at: Stamp) {
@@ -94,19 +103,28 @@ export class AlertEngine {
       if (gap > (trip.is_simulated ? 60000000n : 30000000n) || gap > 300000000n) this.reset(state);
       state.last_sample_at = at;
       const temperature = row.temperature_c === null ? NaN : Number(row.temperature_c);
+      // The legacy -30..10°C flag also marks valid warm cargo samples.
+      const validTemperature = isLive(trip) || temperature > 10
+        ? temperature >= -55 && temperature <= 125 && temperature !== 85
+        : !row.out_of_range;
       const valid = state.rule === 'door_open' ? sensorOk(row,'door') && row.door_open !== null
-        : Boolean(config) && sensorOk(row,'temp') && Number.isFinite(temperature) && !row.out_of_range;
+        : Boolean(config) && sensorOk(row,'temp') && Number.isFinite(temperature) && validTemperature;
       if (!valid) { this.reset(state); continue; }
       const bad = state.rule === 'door_open' ? row.door_open === true
         : state.rule === 'temp_high' ? temperature > Number(config!.target_max) : temperature < Number(config!.target_min);
       const safe = state.rule === 'door_open' ? row.door_open === false
         : temperature >= Number(config!.target_min) + 0.5 && temperature <= Number(config!.target_max) - 0.5;
       if (bad) {
-        if (alert && alert.recovered_at === null && state.status === 'open') continue;
+        const critical = state.rule === 'temp_high' ? temperature >= Number(config!.target_max) + 2
+          : state.rule === 'temp_low' && temperature <= Number(config!.target_min) - 2;
+        if (alert && alert.recovered_at === null && state.status === 'open') {
+          if (critical && isLive(trip)) await shortenReminder(db, alert.id, alert.version);
+          continue;
+        }
         if (state.status !== 'pending') this.reset(state);
         state.started_at ??= at;
         if (micros(at) - micros(state.started_at) >= 120000000n) {
-          alert = await this.violate(db,trip,state.rule,alert,state.started_at,at);
+          alert = await this.violate(db,trip,state.rule,alert,state.started_at,at,critical);
           this.reset(state); state.status = 'open';
         }
       } else if (safe && alert && alert.recovered_at === null) {
@@ -143,7 +161,8 @@ export class AlertEngine {
     const db = await this.pool.connect(); let count = 0;
     try {
       await db.query('begin'); await db.query('set local role service_role'); await db.query("set local timezone='UTC'");
-      const trips = (await db.query<Trip>(`select t.id,t.device_id,t.departed_at::text,d.is_simulated from public.trips t
+      const trips = (await db.query<Trip>(`select t.id,t.device_id,t.departed_at::text,d.is_simulated,d.device_code,
+        d.status,s.temp_min,s.temp_max from public.trips t join public.shipments s on s.id=t.shipment_id
         join public.devices d on d.id=t.device_id where t.status='in_transit' order by t.id
         for no key update of t skip locked`)).rows;
       for (const trip of trips) {
@@ -157,7 +176,9 @@ export class AlertEngine {
           from public.telemetry_readings where trip_id=$1 and device_id=$2 and is_backfill=false and id>$3 order by id`,
         [trip.id,trip.device_id,cursor.toString()])).rows;
         const config = (await db.query<Config>(`select id,target_min,target_max from public.temperature_config_versions
-          where trip_id=$1 and device_id=$2 and status in ('approved','sent') order by config_version_no desc limit 1`, [trip.id,trip.device_id])).rows[0];
+          where device_id=$2 and trip_id=$1 and status in ('approved','sent','applied')
+          order by config_version_no desc limit 1`, [trip.id,trip.device_id])).rows[0]
+          ?? (isLive(trip) ? { id: null, target_min: trip.temp_min, target_max: trip.temp_max } : undefined);
         const clock = (await db.query<{ now: Stamp; fresh: Stamp | null }>(`select clock_timestamp()::text now,
           (select max(measured_at_device)::text from public.telemetry_readings where device_id=$1 and is_backfill=false
             and time_quality='good' and measured_at_device is not null) fresh`, [trip.device_id])).rows[0];

@@ -24,6 +24,7 @@ inline void applyTemperature(JsonDocument &d, const TemperatureSample &sample) {
   if (sample.valid) d["temperature_c"] = sample.celsius;
   else d["temperature_c"] = nullptr;
   d["sensor_status"]["temperature_c"] = sample.status;
+  d["sensor_status"]["temp"] = sample.status;
 }
 
 void beginTemperature();

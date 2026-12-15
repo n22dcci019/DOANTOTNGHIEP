@@ -128,10 +128,10 @@ describe('config, commands and ACK migration (real PostgreSQL)', () => {
 
   it('c: enforces temperature boundaries, width at least 2 and half-degree steps', async () => {
     const update = 'update public.temperature_config_versions set target_min = $1, target_max = $2 where id = $3';
-    for (const [min, max] of [[-19, -20], [-20, -20], [-20, -19.5], [-20, -19], [-20.5, -19], [-25.5, -22], [-20, 25.5], [-20.25, -18], [-20.5, -18.25]]) {
-      await rejects(update, [min, max, own.config], '23514', 'temperature_config_versions_range_minimum_width_2_check');
+    for (const [min, max] of [[-19, -20], [-20, -20], [-20, -19.5], [-20, -19], [-20.5, -19], [-25.5, -22], [22, 26.5], [-20.25, -18], [-20.5, -18.25]]) {
+      await rejects(update, [min, max, own.config], '23514', 'temperature_config_versions_range_cold_chain_check');
     }
-    for (const [min, max] of [[-25, -15], [-20, -18], [-20.5, -18]]) {
+    for (const [min, max] of [[-25, -15], [-20, -18], [-20.5, -18], [2, 8], [22, 26]]) {
       await isolated(() => db.query(update, [min, max, own.config]));
     }
   });

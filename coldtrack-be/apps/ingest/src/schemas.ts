@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { networkSnapshot } from '../../../libs/network.js';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const timestamp = z.iso.datetime({ offset: true });
@@ -26,7 +27,9 @@ export const telemetrySchema = z.object({
 export const eventSchema = z.object({
   ...envelope, event_id: uuid.optional(), message_id: uuid.optional(), type: z.string().regex(/\S/u),
   measured_at: timestamp.nullable().default(null), payload: z.record(z.string(), z.unknown()),
-}).strict().refine(value => value.event_id !== undefined || value.message_id !== undefined, { message: 'Event ID required' });
+}).strict().refine(value => value.event_id !== undefined || value.message_id !== undefined, { message: 'Event ID required' })
+  .refine(value => value.type !== 'network_status' || networkSnapshot.safeParse(value.payload).success,
+    { message: 'Invalid network report' });
 
 export const commandAckSchema = z.object({
   ...envelope, ack_id: uuid, command_id: uuid, result: z.enum(['applied', 'rejected', 'failed']),

@@ -49,4 +49,12 @@ export class AssignShipmentDto extends ShipmentVersionDto {
   @IsUUID() vehicle_id!: string;
   @IsUUID() driver_id!: string;
   @IsUUID() device_id!: string;
+
+  @ValidateIf(body => body.target_min !== undefined || body.target_max !== undefined)
+  @IsNumber() @Min(-25) @Max(25)
+  target_min?: number;
+
+  @ValidateIf(body => body.target_min !== undefined || body.target_max !== undefined)
+  @IsNumber() @Min(-25) @Max(25)
+  target_max?: number;
 }

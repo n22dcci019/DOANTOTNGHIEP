@@ -1,9 +1,9 @@
 import { createAdminMockData, ADMIN_MOCK_OPTIONS } from '../mock/admin';
-import { AdminError, validateThresholds, vehicleIssue } from './adminTypes';
+import { AdminError, validateShipmentThresholds, validateThresholds, vehicleIssue } from './adminTypes';
 import type { AdminData, AdminService, DemoState } from './adminTypes';
 import { validateEmail } from '../auth/validation';
 import { customerMockConfig, initialCustomerSettings } from '../mock/customer';
-import { validateShipmentForm } from './customerValidation';
+import { shipmentJourney, validateShipmentForm } from './customerValidation';
 import { CustomerError } from './customerTypes';
 import type { CustomerRepository, CustomerSettings, ShipmentForm } from './customerTypes';
 import type { NguoiDung } from '../mock/types';
@@ -37,7 +37,7 @@ export function createMockAdminService(options = { demo: false, delayMs: ADMIN_M
       await wait(); const request = data.requests.find(item => item.ma === id);
       if (!request) throw new AdminError('Yêu cầu không tồn tại hoặc đã được xử lý.');
       const config = data.settings!.temperature;
-      const error = validateThresholds({ ...config, defaultMin: input.min, defaultMax: input.max });
+      const error = validateShipmentThresholds(config, input.min, input.max);
       if (error) throw new AdminError(error, 'temperature');
       const vehicle = data.vehicles.find(item => item.id === input.vehicleId);
       if (!vehicle || vehicleIssue(vehicle, request, input.min, input.max)) throw new AdminError(vehicle ? vehicleIssue(vehicle, request, input.min, input.max) : 'Vui lòng chọn xe hợp lệ.', 'vehicle');
@@ -60,14 +60,16 @@ export function createMockAdminService(options = { demo: false, delayMs: ADMIN_M
       const config = customerMockConfig(data.settings!.temperature, data.pageSize);
       const fields = validateShipmentForm(input, config, data.now);
       if (Object.keys(fields).length) throw new CustomerError('Vui lòng kiểm tra thông tin lô hàng.', fields);
+      const journey = shipmentJourney(input, config);
       const profile = settingsFor(actor).profile;
       const allIds = [...data.shipments, ...data.requests].map(item => Number(item.ma.split('-').at(-1))).filter(Number.isFinite);
       const ma = `CT-${data.now.slice(0, 4)}-${String(Math.max(...allIds) + 1).padStart(4, '0')}`;
       const request = {
         ma, tenHang: config.products.find(item => item.id === input.product)!.label,
         soThung: 0, khoiLuongKg: Number(input.weight),
-        diemLay: config.locations.find(item => item.id === input.pickup)!.label,
-        diemGiao: config.locations.find(item => item.id === input.delivery)!.label,
+        diemLay: journey.pickup.label,
+        diemGiao: journey.delivery.label,
+        pins: journey.pins,
         thoiGianKhoiHanh: `${input.date.split('-').reverse().join('/')} ${input.time}`,
         trangThai: 'Chờ điều phối duyệt' as const,
         daiNhietMin: Number(input.target) - Number(input.tolerance), daiNhietMax: Number(input.target) + Number(input.tolerance),

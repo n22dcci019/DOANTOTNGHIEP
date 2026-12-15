@@ -225,6 +225,41 @@ describe('getTelemetryWindow', () => {
 });
 
 describe('LiveDevicesPanel', () => {
+  it('calls dispatch only on an explicit click for CT-001 and tracks the existing call across device changes', async () => {
+    const idle = { call_id: null, state: 'idle', active: false };
+    const queued = { call_id: 'call-1', state: 'queued', active: true };
+    const startDispatchCall = vi.fn().mockResolvedValue(queued);
+    const getDispatchCall = vi.fn().mockResolvedValueOnce(idle)
+      .mockResolvedValue({ ...queued, state: 'ringing' });
+    const api = createFakeApi({ startDispatchCall, getDispatchCall });
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+    const name = 'Gọi điều phối ngay';
+    const button = await screen.findByRole('button', { name });
+    expect(startDispatchCall).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByText('Đang đổ chuông…');
+    expect(startDispatchCall).toHaveBeenCalledExactlyOnceWith(ct001.id, expect.any(AbortSignal));
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Chọn thiết bị IoT'), { target: { value: sim01.id } });
+    await waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull());
+    fireEvent.change(screen.getByLabelText('Chọn thiết bị IoT'), { target: { value: ct001.id } });
+    await screen.findByText('Đang đổ chuông…');
+    expect(startDispatchCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failed call request and allows the admin to retry', async () => {
+    const api = createFakeApi({
+      getDispatchCall: vi.fn().mockResolvedValue({ call_id: null, state: 'idle', active: false }),
+      startDispatchCall: vi.fn().mockRejectedValue(new Error('Lỗi kết nối khi gọi')),
+    });
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+    const button = await screen.findByRole('button', { name: 'Gọi điều phối ngay' });
+    fireEvent.click(button);
+    await screen.findByText('Lỗi kết nối khi gọi');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('defaults to CT-001 real hardware, renders live temperature, chart, and readings table', async () => {
     const api = createFakeApi();
     render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
@@ -457,6 +492,54 @@ describe('LiveDevicesPanel', () => {
     expect(screen.getByRole('button', { name: /Giả lập GPS bản đồ \(Demo\)/ })).toBeTruthy();
   });
 
+  it('fills the draft from each cargo group without sending a device command', async () => {
+    const api = createFakeApi();
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} />);
+    await screen.findByText('Nhiệt độ CT-001');
+    const select = screen.getByRole('combobox', { name: 'Mặt hàng' }) as HTMLSelectElement;
+    expect(select.querySelectorAll('optgroup')).toHaveLength(4);
+    expect(select.querySelectorAll('optgroup option')).toHaveLength(15);
+    const min = screen.getByLabelText(/Ngưỡng thấp — Tắt sò lạnh/) as HTMLInputElement;
+    const max = screen.getByLabelText(/Ngưỡng cao — Bật sò lạnh/) as HTMLInputElement;
+    for (const [id, low, high] of [
+      ['ice-cream', '-24', '-20'], ['pasteurized-milk', '2', '4'],
+      ['ambient-pharma', '15', '25'], ['tropical-produce', '10', '15'],
+    ]) {
+      fireEvent.change(select, { target: { value: id } });
+      expect([min.value, max.value]).toEqual([low, high]);
+    }
+    expect(api.sendTemperatureConfig).not.toHaveBeenCalled();
+  });
+
+  it('keeps edits across refreshes and resets to the next trip on the same device', async () => {
+    const api = createFakeApi();
+    const baseState = await api.getLatestState(ct001.id);
+    let trip = { id: 'a', product_type: 'Kem', target_min: -23, target_max: -20 };
+    api.getLatestState = vi.fn(async () => ({ ...baseState, active_trip: trip }));
+    render(<LiveDevicesPanel api={api} pollIntervalMs={0} commandPollIntervalMs={0} />);
+    await screen.findByText('Nhiệt độ CT-001');
+    const min = screen.getByLabelText(/Ngưỡng thấp — Tắt sò lạnh/) as HTMLInputElement;
+    const max = screen.getByLabelText(/Ngưỡng cao — Bật sò lạnh/) as HTMLInputElement;
+    expect([min.value, max.value]).toEqual(['-23', '-20']);
+    fireEvent.change(min, { target: { value: '-24' } });
+    const refresh = screen.getByRole('button', { name: 'Làm mới' });
+    fireEvent.click(refresh);
+    await waitFor(() => expect((refresh as HTMLButtonElement).disabled).toBe(false));
+    expect(min.value).toBe('-24');
+    trip = { id: 'b', product_type: 'Sữa thanh trùng', target_min: 1.5, target_max: 4.5 };
+    fireEvent.click(refresh);
+    await screen.findByText('Sữa thanh trùng');
+    expect([min.value, max.value]).toEqual(['1.5', '4.5']);
+    fireEvent.change(min, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dùng ngưỡng của chuyến' }));
+    expect(min.value).toBe('1.5');
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng ngưỡng nhiệt/ }));
+    expect(api.sendTemperatureConfig).toHaveBeenCalledWith(
+      ct001.id, { trip_id: 'b', target_min: 1.5, target_max: 4.5 }, expect.any(AbortSignal),
+    );
+    await screen.findByText(/Đã áp dụng ngưỡng nhiệt mới/);
+  });
+
   it('validates and sends auto temperature thresholds from Admin IoT panel and refreshes applied range', async () => {
     const api = createFakeApi();
     render(<LiveDevicesPanel api={api} pollIntervalMs={0} commandPollIntervalMs={0} />);
@@ -474,7 +557,11 @@ describe('LiveDevicesPanel', () => {
     expect(alert.textContent).toContain('ít nhất 2°C');
     expect(api.sendTemperatureConfig).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: /Test nhiệt phòng \(22°C → 26°C\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Bảo quản mát/ }));
+    expect((minInput as HTMLInputElement).value).toBe('2');
+    expect((maxInput as HTMLInputElement).value).toBe('8');
+    expect(api.sendTemperatureConfig).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Test nhiệt độ phòng \(22°C → 26°C\)/ }));
     fireEvent.click(screen.getByRole('button', { name: /Áp dụng ngưỡng nhiệt/ }));
 
     await waitFor(() =>

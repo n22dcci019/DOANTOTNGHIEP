@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Package, PlusCircle, Truck, Users, AlertTriangle, History, FileText, Settings, PanelLeftClose, PanelLeftOpen, Snowflake, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, Package, PlusCircle, Truck, Wifi, Users, AlertTriangle, History, FileText, Settings, PanelLeftClose, PanelLeftOpen, Snowflake, LogOut, X } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { useOptionalAdmin } from '../../services/AdminContext';
 import { useOptionalCustomer } from '../../services/CustomerContext';
@@ -44,7 +44,8 @@ export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: (
   const badge = context?.data ? context.data.alerts.filter(item => !item.daXuLy && item.mucDo !== 'Thông tin').length : MOCK_THONG_KE.canhBaoBadgeMenu;
   const items = currentUser.vaiTro === 'dieu-phoi' ? [
     { name: 'Tổng quan', path: '/admin', icon: LayoutDashboard }, { name: 'Lô hàng', path: '/admin/lo-hang', icon: Package },
-    { name: 'Xe', path: '/admin/xe', icon: Truck }, { name: 'Tài xế', path: '/admin/tai-xe', icon: Users },
+    { name: 'Xe', path: '/admin/xe', icon: Truck }, { name: 'Wi-Fi ESP32', path: '/admin/wifi', icon: Wifi },
+    { name: 'Tài xế', path: '/admin/tai-xe', icon: Users },
     { name: 'Cảnh báo', path: '/admin/canh-bao', icon: AlertTriangle, badge }, { name: 'Lịch sử', path: '/admin/lich-su', icon: History },
     { name: 'Nhật ký hoạt động', path: '/admin/nhat-ky', icon: FileText }, { name: 'Cài đặt', path: '/admin/cai-dat', icon: Settings },
   ] : currentUser.vaiTro === 'khach-hang' ? [

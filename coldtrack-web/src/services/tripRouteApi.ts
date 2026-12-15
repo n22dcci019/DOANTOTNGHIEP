@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../auth/supabase';
+import { getApiAccessToken, getApiBaseUrl } from './apiClient';
 import { calculateRouteDistanceKm, filterStationaryPoints } from '../utils/geo';
 import { DEMO_ROUTE_COORDINATES } from '../utils/gpsSimulator';
 
@@ -34,21 +34,6 @@ export interface LocalSavedTripSummary {
 }
 
 const STORAGE_KEY = 'coldtrack:trip-routes:v1';
-
-function getApiBase(): string {
-  return import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') ?? '';
-}
-
-async function getAccessToken(): Promise<string | null> {
-  if (!getApiBase()) return null;
-  try {
-    const { data, error } = await getSupabaseClient().auth.getSession();
-    if (error || !data.session?.access_token) return null;
-    return data.session.access_token;
-  } catch {
-    return null;
-  }
-}
 
 export function loadLocalSavedTrips(): LocalSavedTripSummary[] {
   try {
@@ -136,8 +121,8 @@ export async function fetchTripRoute(
     };
   }
 
-  const base = getApiBase();
-  const token = await getAccessToken();
+  const base = getApiBaseUrl();
+  const token = await getApiAccessToken();
   if (base && token) {
     try {
       const response = await fetch(`${base}/api/v1/trips/${encodeURIComponent(tripId)}/route`, {

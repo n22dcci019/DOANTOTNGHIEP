@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../../auth/AuthContext';
+import { demoSession } from '../../auth/demoSession.fixture';
+import { MOCK_USERS } from '../../mock/data';
 import { AdminProvider } from '../../services/AdminContext';
 import { createMockAdminService } from '../../services/adminService';
 import { AppLayout } from '../../components/layout/AppLayout';
@@ -14,15 +16,17 @@ import { SettingsPage } from './SettingsPage';
 configure({ asyncUtilTimeout: 3000 });
 afterEach(cleanup);
 function setup(path: string, scenario: 'data' | 'empty' | 'error' = 'data', noThreshold = false) {
+  demoSession(MOCK_USERS.admin);
   const service = createMockAdminService({ demo: true, delayMs: 0 }); service.setDemoState!(scenario);
   if (noThreshold) { const load = service.load.bind(service); service.load = async () => { const data = await load(); if (data.settings) delete data.settings.thresholdDesignId; return data; }; }
   render(<AuthProvider><AdminProvider service={service}><MemoryRouter initialEntries={[path]}><Routes><Route path="/admin" element={<AppLayout />}><Route index element={<OverviewPage />} /><Route path="lo-hang" element={<ShipmentsPage />} /><Route path="lo-hang/:ma" element={<ShipmentsPage detail />} /><Route path="lo-hang/:ma/duyet" element={<ApprovalPage />} /><Route path="canh-bao" element={<AlertsPage />} /><Route path="canh-bao/:id" element={<AlertsPage detail />} /><Route path="cai-dat" element={<SettingsPage />} /></Route></Routes></MemoryRouter></AdminProvider></AuthProvider>);
   return service;
 }
 describe('B2 navigation and data states', () => {
-  it('shows eight sidebar links and highlights only the correct parent on detail route', async () => {
+  it('shows nine sidebar links and highlights only the correct parent on detail route', async () => {
     setup('/admin/lo-hang/CT-2026-0156'); await screen.findByRole('dialog');
-    const menu = screen.getByRole('navigation', { name: 'Menu chính' }); expect(within(menu).getAllByRole('link')).toHaveLength(8);
+    const menu = screen.getByRole('navigation', { name: 'Menu chính' }); expect(within(menu).getAllByRole('link')).toHaveLength(9);
+    expect(within(menu).getByRole('link', { name: 'Wi-Fi ESP32' }).getAttribute('href')).toBe('/admin/wifi');
     expect(within(menu).getByRole('link', { name: 'Lô hàng' }).getAttribute('aria-current')).toBe('page');
     expect(within(menu).getByRole('link', { name: 'Tổng quan' }).hasAttribute('aria-current')).toBe(false);
     expect(within(menu).getByRole('link', { name: 'Tài xế' })).toBeTruthy();

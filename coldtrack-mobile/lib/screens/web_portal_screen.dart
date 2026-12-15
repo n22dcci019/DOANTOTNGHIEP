@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
@@ -22,6 +22,7 @@ class _WebPortalScreenState extends State<WebPortalScreen> {
   bool _hasError = false;
   String? _errorText;
   bool _canGoBack = false;
+  bool _showNetworkShortcut = false;
 
   @override
   void initState() {
@@ -32,6 +33,18 @@ class _WebPortalScreenState extends State<WebPortalScreen> {
       ..setBackgroundColor(const Color(0xFFF8FAFC))
       ..setNavigationDelegate(
         NavigationDelegate(
+          onUrlChange: (change) {
+            final uri = Uri.tryParse(change.url ?? '');
+            final portal = Uri.parse(widget.initialUrl);
+            final show = uri != null &&
+                uri.scheme == portal.scheme &&
+                uri.host == portal.host &&
+                uri.port == portal.port &&
+                (uri.path == '/admin' || uri.path.startsWith('/admin/'));
+            if (mounted && show != _showNetworkShortcut) {
+              setState(() => _showNetworkShortcut = show);
+            }
+          },
           onProgress: (progress) {
             if (!mounted) return;
             setState(() => _progress = progress);
@@ -199,6 +212,15 @@ class _WebPortalScreenState extends State<WebPortalScreen> {
                       label: 'Trang chủ',
                       onTap: _loadHome,
                     ),
+                    if (_showNetworkShortcut)
+                      _ToolbarButton(
+                        icon: Icons.wifi,
+                        label: 'Mạng ESP32',
+                        onTap: () => _controller.loadRequest(
+                          Uri.parse(widget.initialUrl).resolve('/mobile?network=1'),
+                          headers: const {'ngrok-skip-browser-warning': 'true'},
+                        ),
+                      ),
                     _ToolbarButton(
                       icon: Icons.refresh,
                       label: 'Tải lại',

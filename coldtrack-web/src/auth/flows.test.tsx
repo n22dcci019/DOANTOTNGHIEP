@@ -4,6 +4,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { App } from '../App';
 import { authService } from './service';
 import { AUTH_MOCK } from '../mock/auth';
+import { demoSession } from './demoSession.fixture';
+
+vi.mock('./supabase', () => ({
+  getSupabaseClient: () => ({
+    auth: {
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      getSession: async () => ({ data: { session: null }, error: null }),
+      signUp: async () => ({ data: { session: null }, error: null }),
+      resetPasswordForEmail: async () => ({ error: null }),
+    },
+  }),
+}));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function open(path: string) { window.history.replaceState({}, '', path); return render(<App />); }
 function fill(label: RegExp, value: string) { fireEvent.change(screen.getByLabelText(label), { target: { value } }); }
@@ -21,8 +33,9 @@ describe('Six auth routes and forms', () => {
   });
   it('shows local errors without calling service, then shows incorrect credentials', async () => {
     const login = vi.spyOn(authService, 'login');
+    demoSession();
     open('/login');
-    fireEvent.submit(screen.getByRole('form'));
+    fireEvent.submit(await screen.findByRole('form'));
     expect(screen.getByText('Vui lòng nhập email đúng định dạng.')).toBeTruthy();
     expect(login).not.toHaveBeenCalled();
     fill(/Email hoặc tên đăng nhập/, AUTH_MOCK.users[0].email);
@@ -32,13 +45,18 @@ describe('Six auth routes and forms', () => {
     await screen.findByText('Email hoặc mật khẩu không chính xác.');
   });
   it.each(AUTH_MOCK.users)('logs in $vaiTro to its own landing page', async user => {
-    open('/login'); fill(/Email hoặc tên đăng nhập/, user.email); fill(/^Mật khẩu/, AUTH_MOCK.password);
+    demoSession();
+    open('/login');
+    await screen.findByRole('form');
+    fill(/Email hoặc tên đăng nhập/, user.email); fill(/^Mật khẩu/, AUTH_MOCK.password);
     fireEvent.submit(screen.getByRole('form'));
     const destination = user.vaiTro === 'dieu-phoi' ? '/admin' : user.vaiTro === 'khach-hang' ? '/kh/lo-hang' : '/tx/chuyen';
     await waitFor(() => expect(window.location.pathname).toBe(destination));
   });
   it('requests reset and allows resending without exposing demo links', async () => {
-    open('/forgot-password'); fill(/^Email/, AUTH_MOCK.users[0].email);
+    open('/forgot-password');
+    await screen.findByRole('form');
+    fill(/^Email/, AUTH_MOCK.users[0].email);
     fireEvent.submit(screen.getByRole('form'));
     await screen.findByRole('heading', { name: 'Kiểm tra email của bạn' });
     expect(screen.queryByText('Mô phỏng mở liên kết email')).toBeNull();
@@ -75,15 +93,16 @@ describe('Six auth routes and forms', () => {
   });
   it('registers a customer and returns to login', async () => {
     open('/register');
+    await screen.findByRole('form');
     expect(screen.queryByRole('checkbox')).toBeNull();
     fill(/^Họ và tên/, 'Khách mới'); fill(/^Email/, 'ui-new@example.com'); fill(/^Số điện thoại/, '0912345678');
     fill(/^Mật khẩu/, 'NewPass123'); fill(/^Xác nhận mật khẩu/, 'NewPass123');
     fireEvent.submit(screen.getByRole('form'));
-    await screen.findByRole('heading', { name: 'Đăng ký thành công' });
-    fireEvent.click(screen.getByRole('link', { name: 'Đăng nhập ngay' })); expect(window.location.pathname).toBe('/login');
+    await screen.findByText('Vui lòng kiểm tra email để xác nhận');
+    expect(window.location.pathname).toBe('/login');
   });
-  it('toggles password visibility and hides unavailable Google SSO', () => {
-    open('/login'); const input = screen.getByLabelText(/^Mật khẩu/) as HTMLInputElement;
+  it('toggles password visibility and hides unavailable Google SSO', async () => {
+    open('/login'); const input = await screen.findByLabelText(/^Mật khẩu/) as HTMLInputElement;
     fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' })); expect(input.type).toBe('text');
     expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
   });

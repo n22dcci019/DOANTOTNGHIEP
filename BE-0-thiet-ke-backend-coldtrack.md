@@ -2,6 +2,8 @@
 
 Phiên bản **0.5 rút gọn**, ngày 15/11/2026. Thiết kế hiện hành thay v0.4; chưa phải báo cáo đã triển khai. [Plan BE-1 đến BE-3](BE-1-BE-3-implementation-plan.md). Bản v0.4 được lưu riêng để đối chiếu.
 
+**Cập nhật 14/12/2026.** Tài xế nhận thông báo trong ứng dụng. Backend gửi lệnh MQTT để ESP32/A7682S gọi điều phối bằng SIM Viettel theo [phương án B](docs/VOICE-ALERTS-MQTT-A7682S.md).
+
 ## 1. Phạm vi và thông số
 
 Ba vai trò admin/khách/tài xế. Demo gồm 4 xe mô phỏng có nhãn và 1 xe gắn thiết bị thật, tổng 5 xe. Chỉ admin cấu hình dải nhiệt và điều khiển tay. Điện thoại tài xế theo dõi chuyến, xác nhận cảnh báo và giao nhận.
@@ -229,6 +231,14 @@ NestJS khóa/cập nhật hai bảng cùng transaction với audit/notification/
 - Cửa mở đủ120 giây cảnh báo, đóng ghi recovered_at. Connection_lost sau>300 giây không telemetry hợp lệ. Gửi bù có thể phục hồi đường truyền, chưa làm cảm biến tươi.
 - Phục hồi chỉ ghi mốc/event; admin resolve có ghi chú. Tái diễn trước resolve giữ alert/ghi alert_events. Backfill không tạo alert nhiệt realtime mới; phân tích lịch sử bằng job.
 
+### 7.1 Gọi cảnh báo leo thang — phương án B
+
+Tại T0, server ghi `outbox_events.created_at` và thông báo trong ứng dụng cho tài xế cùng điều phối. Tài xế được nhắc một lần sau 120 giây nếu nhiệt lệch biên ít nhất 2°C hoặc 180 giây với cảnh báo thường, mở cửa và mất tín hiệu. Sau lời nhắc 120 giây, chỉ điều phối nhận cuộc gọi nếu cảnh báo còn mở.
+
+ACK, xử lý xong, phục hồi hoặc kết thúc chuyến đều dừng lịch. Mỗi lượt gọi khóa cùng `alert_id` cho điều phối trong 600 giây. Hết hạn khóa không tự gọi lại. Lịch chỉ áp dụng cho CT-001 thực trên chuyến đang chạy.
+
+A7682S cần nhận được lệnh MQTT còn hạn. Nếu xe ngoại tuyến khi đến hạn, hệ thống bỏ lượt gọi. Xem [đặc tả và nghiệm thu](docs/VOICE-ALERTS-MQTT-A7682S.md).
+
 ## 8. Đánh giá, tổng hợp và vận hành
 
 Đề xuất pending_evaluation/pass/fail tách complete vận hành khỏi đánh giá nhiệt. Đủ bằng chứng giao nhận có thể complete; thiếu dữ liệu giữ pending, không tự pass. Chính sách chất lượng này còn để rà soát, không suy từ thời hạn lệnh relay.
@@ -254,6 +264,8 @@ Realtime chỉ publish `INSERT` và `UPDATE` của `notifications` và `alerts`,
 9. Báo cáo ghi rõ10/30/20 phút là giá trị thiết kế, không phải nghiên cứu thời gian hỏng hàng; relay_state không xác nhận máy nén chạy. Chưa thực hiện kiểm thử runtime trong lượt soạn tài liệu.
 
 ## Ghi chú thay đổi
+
+- 14/12/2026 — Cập nhật phương án B. Nhắc tài xế trong ứng dụng và gọi điều phối sau 4 hoặc 5 phút bằng A7682S.
 
 - 26/11/2026 — Chốt độ rộng dải nhiệt của lô hàng và cấu hình thiết bị là max − min ≥ 2°C. Áp dụng bằng migration `fix_temperature_width_minimum_2`.
 - 26/11/2026 — Chốt demo gồm 1 admin, 3 khách, 5 tài xế, 4 xe mô phỏng (`SIM-01` đến `SIM-04`) và 1 xe gắn thiết bị thật (`CT-001`). Admin đầu tiên do script server tạo qua Auth Admin API. Mật khẩu demo chỉ lưu tại máy chạy seed trong `.env.local` đã được Git ignore.

@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
+import { queueTemperatureConfig } from '../temperature-configs/queue-temperature-config.js';
+import { tripsWithTemperature } from '../temperature-configs/trip-temperature.js';
 import { asService } from '../../../../libs/api/auth.js';
 import { ApiError, type ApiRequest } from '../../../../libs/api/errors.js';
 import { DATABASE, type Database } from '../../../../libs/database/database.module.js';
@@ -139,7 +141,7 @@ export class DevicesService {
       const device = await this.requireDeviceScope(tx, principal, deviceId);
       const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-      const [state, latestAppliedConfig, latestTelemetry, doorCounts] = await Promise.all([
+      const [state, latestAppliedConfig, latestTelemetry, doorCounts, activeTrip] = await Promise.all([
         tx.selectFrom('device_latest_state')
           .select([
             'device_id',
@@ -147,6 +149,14 @@ export class DevicesService {
             'humidity_pct',
             'door_open',
             'gps_fix',
+            // Match the live sample, even if a delayed backfill arrived more recently.
+            sql<string | null>`(
+              select r.sensor_status ->> 'gps'
+              from public.telemetry_readings r
+              where r.device_id = device_latest_state.device_id
+                and r.boot_id = device_latest_state.active_boot_id
+                and r.sequence_no = device_latest_state.last_sequence_no
+            )`.as('gps_status'),
             'lat',
             'lng',
             'connection_state',
@@ -175,6 +185,13 @@ export class DevicesService {
           .limit(1)
           .executeTakeFirst(),
         this.getDoorTransitionCounts(tx, deviceId, since24h),
+        principal.roleCode === 'admin'
+          ? tripsWithTemperature(tx).select('trips.id')
+              .where('trips.device_id', '=', deviceId)
+              .where('trips.status', 'in', ['scheduled', 'in_transit'])
+              .where('cargo.deleted_at', 'is', null)
+              .executeTakeFirst()
+          : undefined,
       ]);
 
       const sensorTargets = this.extractSensorTargets(latestTelemetry?.sensor_status);
@@ -189,12 +206,14 @@ export class DevicesService {
       if (!state) {
         return {
           device_id: deviceId,
+          active_trip: activeTrip ?? null,
           temperature_c: null,
           humidity_pct: null,
           door_open: null,
           ...doorCounts,
           ...doorSensor,
           gps_fix: false,
+          gps_status: null,
           lat: null,
           lng: null,
           connection_state: null,
@@ -212,6 +231,7 @@ export class DevicesService {
 
       return {
         ...state,
+        active_trip: activeTrip ?? null,
         ...doorCounts,
         ...doorSensor,
         target_min,
@@ -472,131 +492,20 @@ export class DevicesService {
         if (!device) throw new ApiError('NOT_FOUND');
         if (device.status !== 'active') throw new ApiError('UNPROCESSABLE');
 
-        const latestState = await tx.selectFrom('device_latest_state')
-          .select(['config_version_no'])
-          .where('device_id', '=', device.id)
-          .executeTakeFirst();
-        const nextVersion = Math.max(device.next_config_version_no, (latestState?.config_version_no ?? 0) + 1);
-        await tx.updateTable('devices')
-          .set({ next_config_version_no: nextVersion + 1 })
-          .where('id', '=', device.id)
-          .execute();
-
-        const superseded = await tx.updateTable('temperature_config_versions')
-          .set({ status: 'superseded', version: sql<number>`version + 1`, updated_at: new Date() })
-          .where('device_id', '=', device.id)
-          .where('status', 'in', ['approved', 'sent'])
-          .returning(['id', 'config_version_no'])
-          .execute();
-        for (const previous of superseded) {
-          await tx.insertInto('audit_logs').values({
-            action: 'temperature_configs.supersede',
-            entity: 'temperature_config_versions',
-            entity_id: previous.id,
-            actor_id: principal.userId,
-            payload: { device_id: device.id, config_version_no: previous.config_version_no },
-            created_at: new Date(),
-          }).execute();
-        }
-
-        const failed = await tx.updateTable('device_commands')
-          .set({ status: 'failed', failure_reason: 'superseded_command', updated_at: sql<Date>`clock_timestamp()` })
-          .where('device_id', '=', device.id)
-          .where('status', 'in', ['queued', 'sent'])
-          .returning(['command_id'])
-          .execute();
-        for (const previous of failed) {
-          await tx.insertInto('audit_logs').values({
-            action: 'device_commands.supersede',
-            entity: 'device_commands',
-            entity_id: previous.command_id,
-            actor_id: principal.userId,
-            payload: { device_id: device.id },
-            created_at: new Date(),
-          }).execute();
-        }
-
-        const issued = (await sql<{ now: Date }>`select clock_timestamp() as now`.execute(tx)).rows[0].now;
-        const expires = new Date(issued.getTime() + 30000);
-        const config = await tx.insertInto('temperature_config_versions').values({
-          device_id: device.id,
-          trip_id: null,
-          config_version_no: nextVersion,
-          target_min: body.target_min,
-          target_max: body.target_max,
-          status: 'approved',
-          issued_by: principal.userId,
-          issued_at: issued,
-        }).returningAll().executeTakeFirstOrThrow();
-
-        const commandId = randomUUID();
-        const payload = {
-          schema_version: 1,
-          command_id: commandId,
-          type: 'set_target_range',
-          config_version_no: nextVersion,
-          target_min: body.target_min,
-          target_max: body.target_max,
-          issued_at: issued.toISOString(),
-          expires_at: expires.toISOString(),
-        };
-        await tx.insertInto('device_commands').values({
-          command_id: commandId,
-          type: 'set_target_range',
-          device_id: device.id,
-          trip_id: null,
-          config_version_id: config.id,
-          payload,
-          issued_at: issued,
-          expires_at: expires,
-          status: 'queued',
-          issued_by: principal.userId,
-        }).execute();
-
-        const outbox = await tx.insertInto('outbox_events').values({
-          topic: 'device_command.enqueued',
-          payload: { command_id: commandId, device_id: device.id },
-          status: 'pending',
-        }).returning('id').executeTakeFirstOrThrow();
-
-        await tx.insertInto('audit_logs').values({
-          action: 'temperature_configs.admin_device_range',
-          entity: 'temperature_config_versions',
-          entity_id: config.id,
-          actor_id: principal.userId,
-          payload: { device_id: device.id, config_version_no: nextVersion, target_min: body.target_min, target_max: body.target_max },
-          created_at: new Date(),
-        }).execute();
-        await tx.insertInto('audit_logs').values({
-          action: 'device_commands.create',
-          entity: 'device_commands',
-          entity_id: commandId,
-          actor_id: principal.userId,
-          payload: { device_id: device.id, config_version_id: config.id },
-          created_at: new Date(),
-        }).execute();
-        await tx.insertInto('audit_logs').values({
-          action: 'outbox_events.create',
-          entity: 'outbox_events',
-          entity_id: outbox.id,
-          actor_id: principal.userId,
-          payload: { command_id: commandId },
-          created_at: new Date(),
-        }).execute();
-        await tx.insertInto('audit_logs').values({
-          action: 'devices.allocate_config_version',
-          entity: 'devices',
-          entity_id: device.id,
-          actor_id: principal.userId,
-          payload: { config_version_no: nextVersion },
-          created_at: new Date(),
-        }).execute();
+        const trip = await tx.selectFrom('trips').select('id')
+          .where('device_id', '=', device.id).where('status', 'in', ['scheduled', 'in_transit'])
+          .forUpdate().executeTakeFirst();
+        const tripId = trip?.id ?? null;
+        if (body.trip_id !== undefined && body.trip_id !== tripId) throw new ApiError('CONFLICT');
+        const { config, commandId, issued, expires } = await queueTemperatureConfig(
+          tx, principal.userId, device, tripId, body,
+        );
 
         return {
           id: config.id,
           command_id: commandId,
           device_id: device.id,
-          config_version_no: nextVersion,
+          config_version_no: config.config_version_no,
           target_min: Number(config.target_min),
           target_max: Number(config.target_max),
           status: 'queued',

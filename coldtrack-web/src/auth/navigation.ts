@@ -1,7 +1,7 @@
 ﻿import type { VaiTro } from '../mock/types';
 import { roleHome } from './service';
 const allowedPaths: Record<VaiTro, RegExp[]> = {
-  'dieu-phoi': [/^\/admin\/?$/, /^\/admin\/lo-hang(?:\/[^/]+(?:\/duyet)?)?\/?$/, /^\/admin\/(?:xe|canh-bao|lich-su)(?:\/[^/]+)?\/?$/, /^\/admin\/(?:tai-xe|nhat-ky|cai-dat)\/?$/, /^\/tong-quan\/?$/],
+  'dieu-phoi': [/^\/admin\/?$/, /^\/admin\/lo-hang(?:\/[^/]+(?:\/duyet)?)?\/?$/, /^\/admin\/(?:xe|canh-bao|lich-su)(?:\/[^/]+)?\/?$/, /^\/admin\/(?:wifi|tai-xe|nhat-ky|cai-dat)\/?$/, /^\/tong-quan\/?$/],
   'khach-hang': [/^\/kh\/?$/, /^\/kh\/lo-hang\/?$/, /^\/kh\/tao-lo-hang(?:\/xem-lai)?\/?$/, /^\/kh\/lo-hang\/[^/]+\/da-gui\/?$/, /^\/kh\/(?:lich-su|cai-dat)\/?$/],
   'tai-xe': [/^\/tx\/?$/, /^\/tx\/(?:chuyen|lich-su|canh-bao|cai-dat)\/?$/],
 };

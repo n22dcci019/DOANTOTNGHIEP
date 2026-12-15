@@ -14,7 +14,11 @@ class ThermalBar extends StatelessWidget {
   final double? currentTemp;
 
   static const double _scaleMin = -25.0;
-  static const double _scaleMax = -15.0;
+  double get _scaleMax {
+    final current = currentTemp ?? targetMax;
+    if (targetMax <= -15 && current >= -25 && current <= -15) return -15;
+    return current > 26 ? current : 26.0;
+  }
 
   double _fraction(double value) {
     return ((value - _scaleMin) / (_scaleMax - _scaleMin)).clamp(0.0, 1.0);
@@ -92,7 +96,7 @@ class ThermalBar extends StatelessWidget {
               'Mục tiêu: ${formatRangeVi(targetMin, targetMax)}',
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
             ),
-            const Text('-15,0°C', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            Text(formatTempVi(_scaleMax), style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
           ],
         ),
       ],

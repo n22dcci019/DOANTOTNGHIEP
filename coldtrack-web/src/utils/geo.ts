@@ -1,5 +1,22 @@
 const EARTH_RADIUS_KM = 6371.0088;
 
+export interface GeoPoint { lat: number; lng: number }
+
+export function isCoordinate(lat: number, lng: number): boolean {
+  return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180;
+}
+
+export function parseCoordinates(value: string): GeoPoint | undefined {
+  const match = value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (!match) return undefined;
+  const lat = Number(match[1]), lng = Number(match[2]);
+  return isCoordinate(lat, lng) ? { lat, lng } : undefined;
+}
+
+export function formatCoordinates(point: GeoPoint): string {
+  return `${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`;
+}
+
 function toRadians(deg: number): number {
   return (deg * Math.PI) / 180;
 }

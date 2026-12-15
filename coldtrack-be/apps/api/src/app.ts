@@ -20,7 +20,7 @@ import { AssistantModule } from './assistant/assistant.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: resolve('..', '.env'),
+      envFilePath: [resolve('..', '.env'), resolve('secrets/network.env'), resolve('secrets/assistant.env')],
       validate: validateEnvironment,
     }),
     DatabaseModule,

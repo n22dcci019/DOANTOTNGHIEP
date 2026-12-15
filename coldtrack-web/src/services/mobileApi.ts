@@ -158,7 +158,17 @@ export interface MobilePendingVoiceAction {
   payload: Record<string, unknown>;
 }
 
+export interface TemperatureRecommendation {
+  product_id: string;
+  label: string;
+  min: number;
+  max: number;
+}
+
 export interface MobileVoiceQueryResponse {
+  temperature_recommendation?: TemperatureRecommendation;
+  context_cargo?: string;
+  context_device_code?: string | null;
   allowed: boolean;
   role_code: string;
   scope_label: string;
@@ -176,11 +186,13 @@ export function fetchMySummary<T>(): Promise<T> {
 
 export function sendVoiceQuery(
   text: string,
-  opts?: { tripId?: string; shipmentId?: string },
+  opts?: { tripId?: string; shipmentId?: string; contextDeviceCode?: string; contextCargo?: string },
 ): Promise<MobileVoiceQueryResponse> {
   const body: Record<string, string> = { text };
   if (opts?.tripId) body.trip_id = opts.tripId;
   if (opts?.shipmentId) body.shipment_id = opts.shipmentId;
+  if (opts?.contextDeviceCode) body.context_device_code = opts.contextDeviceCode;
+  if (opts?.contextCargo) body.context_cargo = opts.contextCargo;
   return apiRequest<MobileVoiceQueryResponse>('/api/v1/assistant/voice-query', {
     method: 'POST',
     body,
@@ -188,8 +200,9 @@ export function sendVoiceQuery(
   });
 }
 
-export function listTemperatureConfigs(tripId: string): Promise<MobileTemperatureConfigVersion[]> {
-  return apiRequest<MobileTemperatureConfigVersion[]>(`/api/v1/trips/${tripId}/temperature-configs`);
+export async function listTemperatureConfigs(tripId: string): Promise<MobileTemperatureConfigVersion[]> {
+  const rows = await apiRequest<MobileTemperatureConfigVersion[]>(`/api/v1/trips/${tripId}/temperature-configs`);
+  return rows.map(row => ({ ...row, target_min: Number(row.target_min), target_max: Number(row.target_max) }));
 }
 
 export function createTemperatureConfig(params: {
@@ -261,8 +274,8 @@ export function validateThresholdRange(min: number, max: number): string | null 
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
     return 'Vui lòng nhập đầy đủ ngưỡng nhiệt độ.';
   }
-  if (min < -25.0 || max > 25.0) {
-    return 'Dải hợp lệ toàn hệ thống phải nằm trong [-25,0°C; +25,0°C].';
+  if (min < -25.0 || max > 26.0) {
+    return 'Dải nhiệt độ phải nằm trong khoảng từ -25°C đến 26°C.';
   }
   if (Math.round(min * 2) !== min * 2 || Math.round(max * 2) !== max * 2) {
     return 'Ngưỡng nhiệt độ phải là bội số của 0,5°C.';

@@ -4,23 +4,39 @@
 #include "ct001_door.h"
 
 namespace {
-constexpr unsigned long ECHO_TIMEOUT_US = 25000UL;  // ~430 cm max range
-constexpr int SAMPLE_COUNT = 3;
+constexpr uint32_t IDLE_LOW_US = 2000;
+constexpr uint32_t MIN_RISE_US = 50;
+constexpr uint32_t MAX_RISE_US = 1500;
+constexpr uint32_t ECHO_TIMEOUT_US = 25000;
+constexpr int SAMPLE_COUNT = 5;
+constexpr int REQUIRED_SAMPLES = 3;
+constexpr int PING_GAP_MS = 65;
 
-float pingOnceCm(bool &timedOut) {
-  digitalWrite(PIN_DOOR_TRIG, LOW);
-  delayMicroseconds(2);
+float pingOnceCm() {
+  // GPIO34 can float when disconnected. Reject activity before our trigger.
+  const uint32_t idleStart = micros();
+  while (micros() - idleStart < IDLE_LOW_US) {
+    if (digitalRead(PIN_DOOR_ECHO) != LOW) return NAN;
+  }
+
   digitalWrite(PIN_DOOR_TRIG, HIGH);
   delayMicroseconds(10);
   digitalWrite(PIN_DOOR_TRIG, LOW);
 
-  const unsigned long durationUs = pulseIn(PIN_DOOR_ECHO, HIGH, ECHO_TIMEOUT_US);
-  if (durationUs == 0) {
-    timedOut = true;
-    return NAN;
+  // Only measure the first reply to this trigger, never a later noise pulse.
+  const uint32_t triggerEnd = micros();
+  while (digitalRead(PIN_DOOR_ECHO) == LOW) {
+    if (micros() - triggerEnd >= MAX_RISE_US) return NAN;
   }
-  timedOut = false;
-  return (static_cast<float>(durationUs) * 0.0343f) / 2.0f;
+  const uint32_t rise = micros();
+  const uint32_t responseDelay = rise - triggerEnd;
+  if (responseDelay < MIN_RISE_US || responseDelay > MAX_RISE_US) return NAN;
+
+  while (digitalRead(PIN_DOOR_ECHO) == HIGH) {
+    if (micros() - rise >= ECHO_TIMEOUT_US) return NAN;
+  }
+  const uint32_t durationUs = micros() - rise;
+  return static_cast<float>(durationUs) * 0.0343f / 2.0f;
 }
 }  // namespace
 
@@ -32,29 +48,36 @@ void beginDoor() {
 }
 
 DoorSample readDoor() {
-  float validSamples[SAMPLE_COUNT] = {};
-  int validCount = 0;
-  int timeoutCount = 0;
+  float distances[SAMPLE_COUNT] = {};
+  int count = 0;
+  int outOfRange = 0;
 
   for (int i = 0; i < SAMPLE_COUNT; ++i) {
-    if (i > 0) delay(15);
-    bool timedOut = false;
-    const float cm = pingOnceCm(timedOut);
-    if (timedOut) {
-      ++timeoutCount;
-      continue;
-    }
-    if (std::isfinite(cm) && cm >= 2.0f && cm <= 400.0f) {
-      validSamples[validCount++] = cm;
+    if (i > 0) delay(PING_GAP_MS);
+    const float cm = pingOnceCm();
+    if (!std::isfinite(cm)) continue;
+    if (classifyDoorDistance(cm, DOOR_OPEN_CM).valid) {
+      distances[count++] = cm;
+    } else {
+      ++outOfRange;
     }
   }
 
-  if (validCount == 0) {
-    return doorError(timeoutCount == SAMPLE_COUNT ? "no_echo_or_disconnected" : "out_of_range");
-  }
+  if (outOfRange >= REQUIRED_SAMPLES) return doorError("out_of_range");
+  if (count < REQUIRED_SAMPLES) return doorError("no_echo_or_disconnected");
 
-  std::sort(validSamples, validSamples + validCount);
-  const float medianCm = validSamples[validCount / 2];
-  return classifyDoorDistance(medianCm, static_cast<float>(DOOR_OPEN_CM));
+  // Any majority of five includes the median. Require a tight group that
+  // agrees on the door state, even when the readings straddle the threshold.
+  std::sort(distances, distances + count);
+  const float median = distances[count / 2];
+  const float maxSpan = std::max(1.0f, median * 0.05f);
+  for (int last = REQUIRED_SAMPLES - 1; last < count; ++last) {
+    const float low = distances[last - REQUIRED_SAMPLES + 1];
+    const float high = distances[last];
+    if (high - low <= maxSpan && (low > DOOR_OPEN_CM || high <= DOOR_OPEN_CM)) {
+      return classifyDoorDistance(median, DOOR_OPEN_CM);
+    }
+  }
+  return doorError("no_echo_or_disconnected");
 }
 }  // namespace Ct001Door

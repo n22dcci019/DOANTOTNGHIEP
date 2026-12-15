@@ -9,6 +9,7 @@ import pg from 'pg';
 
 const env = { ...(existsSync('../.env') ? parse(readFileSync('../.env')) : {}), ...process.env };
 const demoCodes = ['CT-001', 'SIM-01', 'SIM-02', 'SIM-03', 'SIM-04'];
+const demoPlates = ['51C-801.02', '51C-801.03', '61C-402.04', '65C-305.05', '51C-801.01'];
 const seedMarker = 'coldtrack_step_1_8';
 const credentialPath = resolve('.env.local');
 
@@ -77,7 +78,6 @@ describe('demo seed and server bootstrap (real PostgreSQL and Auth)', () => {
       from auth.users u join public.profiles p on p.id = u.id
       join public.account_access a on a.user_id = u.id join public.roles r on r.id = a.role_id
       where u.raw_app_meta_data->>'coldtrack_seed' = $1 order by u.email`, [seedMarker])).rows;
-    const demoPlates = ['51C-801.02', '51C-801.03', '61C-402.04', '65C-305.05', '51C-801.01'];
     const plateByCode = new Map(demoCodes.map((code, i) => [code, demoPlates[i]]));
     const vehicles = (await db.query('select id, plate, status, temp_capacity_min, temp_capacity_max, payload_kg from public.vehicles where plate = any($1::text[]) order by plate', [demoPlates])).rows;
     const devices = (await db.query('select id, device_code, vehicle_id, is_simulated, status from public.devices where device_code = any($1::text[]) order by device_code', [demoCodes])).rows;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/temperature_rules.dart';
 import '../models/coldtrack_models.dart';
 import '../services/api_service.dart';
 import '../services/voice_service.dart';
@@ -13,6 +14,7 @@ class VoiceAssistantPanel extends StatefulWidget {
     this.tripId,
     this.shipmentId,
     this.onActionCompleted,
+    this.onUseTemperature,
   });
 
   final ApiService api;
@@ -22,6 +24,7 @@ class VoiceAssistantPanel extends StatefulWidget {
   final String? tripId;
   final String? shipmentId;
   final Future<void> Function()? onActionCompleted;
+  final ValueChanged<TemperatureRecommendation>? onUseTemperature;
 
   @override
   State<VoiceAssistantPanel> createState() => _VoiceAssistantPanelState();
@@ -29,7 +32,17 @@ class VoiceAssistantPanel extends StatefulWidget {
 
 class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
   final TextEditingController _textController = TextEditingController();
-  bool _showKeyboard = false;
+  bool _showKeyboard = true;
+  final _history = <({String question, VoiceQueryResponse answer})>[];
+  String? _contextDevice;
+
+  String _source(String value) => switch (value) {
+    'gemini' => 'Gemini',
+    'groq' => 'Groq',
+    'ollama' => 'Ollama',
+    'local_fallback' => 'Chế độ dự phòng',
+    _ => 'Xử lý tại máy chủ',
+  };
   bool _loading = false;
   bool _confirmingAction = false;
   String? _lastTranscript;
@@ -44,10 +57,16 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
 
   Future<void> _submitQuery(String text) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || _loading) return;
+    if (trimmed.isEmpty || _loading || _confirmingAction) return;
+    final contextCargo = _response?.contextCargo;
     setState(() {
       _loading = true;
       _errorText = null;
+      if (_response != null && _lastTranscript != null) {
+        _history.add((question: _lastTranscript!, answer: _response!));
+        if (_history.length > 10) _history.removeAt(0);
+      }
+      _response = null;
       _lastTranscript = trimmed;
     });
     try {
@@ -55,10 +74,13 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
         trimmed,
         tripId: widget.tripId,
         shipmentId: widget.shipmentId,
+        contextDeviceCode: _contextDevice,
+        contextCargo: contextCargo,
       );
       if (!mounted) return;
       setState(() {
         _response = res;
+        _contextDevice = res.contextDeviceCode;
       });
       await widget.voice.speakScopedResponse(res);
     } catch (e) {
@@ -130,6 +152,7 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
         final listening = widget.voice.isListening;
         final speaking = widget.voice.isSpeaking;
         final suggestions = _response?.suggestions ?? widget.suggestions;
+        final range = _response?.temperatureRecommendation;
 
         return Card(
           elevation: 0,
@@ -145,7 +168,7 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
               children: [
                 Row(
                   children: [
-                    Container(
+                    Expanded(child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: const Color(0xFFE0F2FE),
@@ -156,18 +179,33 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                         children: [
                           const Icon(Icons.verified_user, size: 14, color: Color(0xFF0284C7)),
                           const SizedBox(width: 6),
-                          Text(
+                          Flexible(child: Text(
                             widget.scopeLabel,
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF0369A1),
                             ),
-                          ),
+                          )),
                         ],
                       ),
-                    ),
-                    const Spacer(),
+                    )),
+                    if (_lastTranscript != null)
+                      IconButton(
+                        tooltip: 'Cuộc trò chuyện mới',
+                        onPressed: _loading || _confirmingAction || listening ? null : () {
+                          widget.voice.stopSpeaking();
+                          setState(() {
+                            _history.clear();
+                            _lastTranscript = null;
+                            _response = null;
+                            _contextDevice = null;
+                            _errorText = null;
+                            _textController.clear();
+                          });
+                        },
+                        icon: const Icon(Icons.refresh),
+                      ),
                     IconButton(
                       tooltip: widget.voice.ttsEnabled ? 'Tắt đọc TTS' : 'Bật đọc TTS',
                       onPressed: widget.voice.toggleTts,
@@ -189,6 +227,19 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                if (_history.isNotEmpty)
+                  ExpansionTile(
+                    title: Text('Tin nhắn trước (${_history.length})'),
+                    tilePadding: EdgeInsets.zero,
+                    children: [
+                      for (final turn in _history)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(turn.question),
+                          subtitle: Text('${_source(turn.answer.classifier)}\n${turn.answer.displayText}'),
+                        ),
+                    ],
+                  ),
                 if (_lastTranscript != null) ...[
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -242,15 +293,14 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                               color: _response!.allowed ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              _response!.allowed ? 'Phản hồi trợ lý (TTS)' : 'Giới hạn quyền truy cập',
+                            Expanded(child: Text(
+                              _source(_response!.classifier),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: _response!.allowed ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
                               ),
-                            ),
-                            const Spacer(),
+                            )),
                             if (speaking)
                               TextButton.icon(
                                 onPressed: widget.voice.stopSpeaking,
@@ -270,6 +320,18 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                           _response!.displayText,
                           style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A), height: 1.35),
                         ),
+                        if (widget.onUseTemperature != null &&
+                            _response!.allowed &&
+                            _response!.intent == 'recommend_temperature' &&
+                            range != null &&
+                            validateThresholdRange(range.min, range.max) == null) ...[
+                          const SizedBox(height: 10),
+                          FilledButton.icon(
+                            onPressed: listening ? null : () => widget.onUseTemperature!(range),
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Điền ngưỡng'),
+                          ),
+                        ],
                         if (_response!.pendingAction != null) ...[
                           const SizedBox(height: 10),
                           SizedBox(
@@ -295,7 +357,7 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                       .map(
                         (s) => ActionChip(
                           label: Text(s, style: const TextStyle(fontSize: 12)),
-                          onPressed: _loading ? null : () => _submitQuery(s),
+                          onPressed: _loading || _confirmingAction || listening ? null : () => _submitQuery(s),
                         ),
                       )
                       .toList(),
@@ -307,9 +369,12 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                       Expanded(
                         child: TextField(
                           controller: _textController,
+                          enabled: !_loading && !_confirmingAction && !listening,
+                          maxLength: 500,
                           decoration: const InputDecoration(
                             hintText: 'Nhập câu hỏi nghiệp vụ...',
                             isDense: true,
+                            counterText: '',
                             border: OutlineInputBorder(),
                           ),
                           onSubmitted: (val) {
@@ -320,7 +385,7 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                       ),
                       const SizedBox(width: 8),
                       IconButton.filled(
-                        onPressed: _loading
+                        onPressed: _loading || _confirmingAction
                             ? null
                             : () {
                                 final text = _textController.text;
@@ -340,7 +405,7 @@ class _VoiceAssistantPanelState extends State<VoiceAssistantPanel> {
                       backgroundColor: listening ? const Color(0xFFDC2626) : const Color(0xFF0284C7),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    onPressed: _loading
+                    onPressed: _loading || _confirmingAction
                         ? null
                         : () {
                             if (listening) {

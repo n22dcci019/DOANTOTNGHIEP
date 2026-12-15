@@ -37,6 +37,16 @@ describe('B3 customer data isolation and mutations', () => {
     await source.approve(created.ma, { vehicleId: 'xe-ranh-01', driverId: 'driver-free-01', min: created.daiNhietMin, max: created.daiNhietMax });
     expect((await customer.load()).shipments.find(item => item.ma === created.ma)?.trangThai).toBe('Chờ xuất phát');
   });
+  it('keeps custom addresses and pins through draft, submission and reload', async () => {
+    const { customer } = setup();
+    const pins = { pickup: { lat: 10.77253, lng: 106.698037 }, delivery: { lat: 10.814942, lng: 106.710701 } };
+    const form = { ...input((await customer.load()).config!), pickup: '  Chợ Bến Thành ', delivery: 'Bến xe Miền Đông', pins };
+    await customer.saveDraft(form);
+    expect((await customer.load()).draft).toEqual(form);
+    const created = await customer.createShipment(form);
+    expect(created).toMatchObject({ diemLay: 'Chợ Bến Thành', diemGiao: 'Bến xe Miền Đông', pins });
+    expect((await customer.load()).shipments.find(item => item.ma === created.ma)).toEqual(created);
+  });
   it('validates mutation on service even if client validation is bypassed', async () => {
     const { customer } = setup(); const config = (await customer.load()).config!;
     await expect(customer.createShipment({ ...input(config), tolerance: '-1' })).rejects.toMatchObject({ fields: { tolerance: 'Dung sai phải là số dương.' } });

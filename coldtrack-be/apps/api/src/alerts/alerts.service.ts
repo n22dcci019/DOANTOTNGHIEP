@@ -71,6 +71,29 @@ export class AlertsService {
     });
   }
 
+  async activeAlerts(principal: Principal) {
+    if (!['admin', 'driver'].includes(principal.roleCode)) throw new ApiError('FORBIDDEN');
+    return asService(this.db, async tx => {
+      const result = await sql<{
+        id: string; title: string; body: string; alert_id: string; version: number; created_at: Date;
+      }>`
+        with latest as (
+        select distinct on (a.id) n.id,n.title,n.body,a.id as alert_id,a.version,n.created_at,n.read_at
+        from public.notifications n
+        join public.alerts a on a.id::text=n.payload->>'alert_id' and a.version::text=n.payload->>'version'
+        join public.trips t on t.id=a.trip_id and t.device_id=a.device_id
+        join public.devices d on d.id=t.device_id
+        where n.user_id=${principal.userId}::uuid and n.type in ('alert.opened','alert.reminder')
+          and (${principal.roleCode === 'admin'} or t.driver_id=${principal.userId}::uuid)
+          and t.status='in_transit' and not d.is_simulated and d.status='active'
+          and a.status='open' and a.recovered_at is null and a.resolved_at is null
+        order by a.id,n.created_at desc,n.id desc)
+        select id,title,body,alert_id,version,created_at from latest
+        where read_at is null order by created_at desc`.execute(tx);
+      return result.rows;
+    });
+  }
+
   private cursor(value: string) {
     try {
       if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error();
